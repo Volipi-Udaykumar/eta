@@ -523,6 +523,7 @@ class Analysis(StrictModel):
     limitations: list[str]
     combined_facts: list[dict] = Field(default_factory=list)
     protocol_window_indicators: list[dict] = Field(default_factory=list)
+    hunt_observations: list[dict] = Field(default_factory=list)
 
 
 class Playbook(StrictModel):
@@ -2022,6 +2023,8 @@ def analyze(
     scope = live_scope() if kind == "live" else None
     raw_flows = store.flows(ip, kind, start, end) if current_flows is None else current_flows
     raw_flows = [flow.model_copy(update={"record": enrich_destination(flow.record)}) for flow in raw_flows]
+    hunt_enabled = os.environ.get("ETA_HUNT_OBSERVATION", "0") == "1" and not fingerprint_only
+    hunt_current = raw_flows if hunt_enabled else []
     if fingerprint_only:
         raw_flows = fingerprint_flows(raw_flows)
     raw_flows = [flow for flow in raw_flows if flow.record.eta_eligible and in_live_scope(flow.record, scope)]
@@ -2361,9 +2364,30 @@ def analyze(
         limitations.append("Window indicators require independently verified replay-resistant AMX provenance, "
                            "scoped workload identity, and complete current and prior windows; the current "
                            "collector cannot establish these requirements.")
+    hunt_observations = []
+    if hunt_enabled:
+        from eta_hunt import observe
+        try:
+            context_rows = store.flows(
+                ip, kind, start, end, include_context=True,
+                baseline_deadline=baseline_clock() + BASELINE_QUERY_SECONDS,
+            )
+            # Explicit processor flows are authoritative for encrypted sessions;
+            # DNS is a separate context lane and never affects encrypted severity.
+            hunt_current = [*hunt_current, *[f for f in context_rows if f.record.is_dns]]
+            hunt_observations = observe(store, ip, kind, start, end, hunt_current, status)
+        except AnalysisLimitError:
+            from eta_hunt import DETECTORS, result
+            hunt_observations = [result(n, {"source_ip": ip}, [], [], start, end, {},
+                                        reason="current_context_limit_or_deadline_exceeded") for n in DETECTORS]
+        except ValueError:
+            from eta_hunt import DETECTORS, result
+            hunt_observations = [result(n, {"source_ip": ip}, [], [], start, end, {},
+                                        reason="invalid_hunt_configuration_or_metadata") for n in DETECTORS]
     return Analysis(
         ip_address=ip, source_kind=kind, window_start=start, window_end=end, status=status,
         severity=severity, total_records=len(flows), encrypted_records=sum(f.record.encrypted for f in flows),
         eligible_records=len(flows), baseline=baseline, signals=signals, evidence=flows,
         limitations=limitations, combined_facts=facts, protocol_window_indicators=protocol_window_indicators,
+        hunt_observations=hunt_observations,
     )

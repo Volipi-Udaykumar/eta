@@ -1,0 +1,67 @@
+INFO:     Started server process [35378]
+INFO:     Waiting for application startup.
+2026-12-19 14:45:53,464 INFO Live analysis routes: 172.20.0.0/22->10.0.1.18, 172.21.0.0/22->10.0.1.109; DNS resolvers: 
+2026-12-19 14:45:53,464 INFO Valid JA3 and DNS classifications bypass live route restrictions
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:54546 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54552 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54574 - "GET /api/v2/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54594 - "GET /api/inventory?source_kind=live&time_window_minutes=10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54623 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54662 - "GET /api/inventory?source_kind=live&time_window_minutes=10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54668 - "GET /api/inventory?source_kind=live&time_window_minutes=10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54676 - "GET /api/inventory?source_kind=live&time_window_minutes=10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54679 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56951 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56956 - "GET /api/v2/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57317 - "GET /api/v2/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57353 - "GET /api/v2/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57812 - "GET /health HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [35378]
+INFO:     Started server process [58867]
+INFO:     Waiting for application startup.
+2026-12-19 21:30:21,205 INFO Live analysis routes: 172.20.0.0/22->10.0.1.254, 172.21.0.0/22->10.0.1.87; DNS resolvers: 
+2026-12-19 21:30:21,205 INFO Valid JA3 and DNS classifications bypass live route restrictions
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:59528 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59591 - "GET /api/v2/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59593 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59666 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59720 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60309 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60394 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60450 - "GET /api/v2/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60544 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62875 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62883 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62939 - "GET /api/v2/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49375 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52375 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52398 - "GET /api/v2/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52399 - "GET /api/inventory?source_kind=live&time_window_minutes=10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53452 - "GET /api/v2/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53575 - "GET /api/v2/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53598 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53622 - "GET /api/inventory?source_kind=live&time_window_minutes=10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53622 - "GET /api/inventory?source_kind=live&time_window_minutes=10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53687 - "GET /api/inventory?source_kind=live&time_window_minutes=10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53788 - "POST /api/chat HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53884 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53914 - "GET /api/inventory?source_kind=live&time_window_minutes=10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53954 - "GET /api/inventory?source_kind=live&time_window_minutes=10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53957 - "GET /api/inventory?source_kind=live&time_window_minutes=10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54915 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52773 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52790 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52837 - "POST /api/flows/demo-flow/decrypt?source_kind=demo&time_window_minutes=10&as_of=2026-12-21T07%3A40%3A00%2B00%3A00 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52838 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52932 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53751 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53766 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55744 - "GET /api/inventory?source_kind=live&time_window_minutes=60 HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:55760 - "GET /api/inventory?source_kind=live&time_window_minutes=60 HTTP/1.1" 200 OK

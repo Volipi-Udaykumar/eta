@@ -1,0 +1,1575 @@
+{
+  "benchmark": "eta-synthetic-v1",
+  "started_at": "2026-12-07T03:34:45.478973+00:00",
+  "completed_at": "2026-12-07T03:38:22.937163+00:00",
+  "model": {
+    "name": "llama3.1:latest",
+    "model": "llama3.1:latest",
+    "modified_at": "2026-12-06T12:28:00.786840881+05:30",
+    "size": 4920753328,
+    "digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+    "details": {
+      "parent_model": "",
+      "format": "gguf",
+      "family": "llama",
+      "families": [
+        "llama"
+      ],
+      "parameter_size": "8.0B",
+      "quantization_level": "Q4_K_M"
+    }
+  },
+  "python": "3.13.5",
+  "packages": {
+    "openai": "3.63.0",
+    "pydantic": "2.14.4"
+  },
+  "inference_timeout_seconds": 300.0,
+  "source_sha256": {
+    "eta_engine.py": "c968e6ea67e99e40b49edeef9644e2fdcd7199c42ff27f050a964449df759dcd",
+    "eta_behavior.py": "2d80bf559e4e77c192a26fb3985233400d04846f6df57444954794ee5ec2b8e8",
+    "eta_service.py": "da6d4c2361812179d37fe67a4572bae2c77d1a9a715cddebca61edd46932920e",
+    "examples/benchmark_model.py": "8213933a4ce4ef6017c3c588165d7906ddacb941b3b679d2b667df784b65144f"
+  },
+  "limitations": [
+    "12 hand-authored synthetic scenarios; not an independent or representative real-world dataset.",
+    "Labels reflect scenario intent, not Python rule outputs; labels/descriptions are not sent to Ollama.",
+    "Authorization and malicious intent cannot be established from these metadata alone.",
+    "One run per scenario; no statistical confidence or real-world detection accuracy is established.",
+    "Binary suspicious-versus-expected evaluation, not accuracy of individual threat categories or reasoning.",
+    "Conditional precision/recall/F1/FPR exclude inconclusive and error cases; always report coverage.",
+    "All-positive alert recall includes threats with abstentions/errors as not detected.",
+    "All-benign false-alert rate is not a clearance rate; abstentions/errors are not safe verdicts.",
+    "Math comparator is a separate rule engine, never the model's ground-truth label."
+  ],
+  "model_metrics": {
+    "total_cases": 12,
+    "true_positives": 6,
+    "false_positives": 6,
+    "true_negatives": 0,
+    "false_negatives": 0,
+    "abstentions": 0,
+    "errors": 0,
+    "decisive_coverage_percent": 100.0,
+    "precision_percent": 50.0,
+    "recall_percent": 100.0,
+    "f1_percent": 66.67,
+    "false_positive_rate_percent": 100.0,
+    "all_positive_alert_recall_percent": 100.0,
+    "all_benign_false_alert_rate_percent": 100.0
+  },
+  "math_metrics": {
+    "total_cases": 12,
+    "true_positives": 4,
+    "false_positives": 1,
+    "true_negatives": 5,
+    "false_negatives": 2,
+    "abstentions": 0,
+    "errors": 0,
+    "decisive_coverage_percent": 100.0,
+    "precision_percent": 80.0,
+    "recall_percent": 66.67,
+    "f1_percent": 72.73,
+    "false_positive_rate_percent": 16.67,
+    "all_positive_alert_recall_percent": 66.67,
+    "all_benign_false_alert_rate_percent": 16.67
+  },
+  "cases": [
+    {
+      "name": "c2_and_upload",
+      "expected_threat": true,
+      "scenario_description": "Simulated unauthorized regular callback and upload.",
+      "prediction": "suspicious",
+      "math_alert": true,
+      "error": null,
+      "decision": {
+        "verdict": "suspicious",
+        "summary": "Possible C2 beaconing with regular timing.",
+        "findings": [
+          {
+            "category": "C2 Beaconing",
+            "confidence": "medium",
+            "fact_ids": [
+              "flow1.timing_cv"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [
+              "PB-C2"
+            ],
+            "rationale": "Timing CV is low, indicating regular intervals.",
+            "alternative_explanations": [
+              "Scheduled health checks and automation can be periodic; compare with this host's history."
+            ],
+            "missing_context": [
+              "Asset role and approval are unknown."
+            ]
+          },
+          {
+            "category": "Insufficient Evidence",
+            "confidence": "low",
+            "fact_ids": [
+              "flow1.new_destination"
+            ],
+            "baseline_fact_ids": [
+              "baseline.record_count"
+            ],
+            "playbook_ids": [],
+            "rationale": "New destination, but insufficient history to establish novelty.",
+            "alternative_explanations": [
+              "Cold-start host may have incomplete collector coverage; state the uncertainty."
+            ],
+            "missing_context": [
+              "Destination reputation is unknown."
+            ]
+          },
+          {
+            "category": "Expected Behavior",
+            "confidence": "high",
+            "fact_ids": [
+              "flow1.protocol"
+            ],
+            "baseline_fact_ids": [
+              "baseline.ready"
+            ],
+            "playbook_ids": [],
+            "rationale": "TLS 1.3 protocol is expected for this host.",
+            "alternative_explanations": [
+              "None"
+            ],
+            "missing_context": [
+              "None"
+            ]
+          }
+        ]
+      },
+      "analysis": {
+        "ip_address": "10.0.5.50",
+        "source_kind": "demo",
+        "window_start": "2026-12-07T02:34:45.478973Z",
+        "window_end": "2026-12-07T03:34:45.478973Z",
+        "status": "suspicious",
+        "total_records": 1,
+        "encrypted_records": 1,
+        "baseline": {
+          "status": "ready",
+          "window_start": "2026-11-07T02:34:45.478973Z",
+          "window_end": "2026-12-07T02:34:45.478973Z",
+          "record_count": 5,
+          "tx_rate_mean": 0.3333333333333333,
+          "tx_rate_std_dev": 0.0,
+          "destinations": [
+            "192.0.2.10"
+          ],
+          "asns": [],
+          "ja3_hashes": [],
+          "ja4_hashes": []
+        },
+        "signals": [
+          {
+            "kind": "C2 Beaconing",
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "math": "timing CV=0.0003 <= 0.05; n=30 >= 20; destination 198.51.100.40 absent from 5 baseline records.",
+            "playbook_id": "PB-C2"
+          },
+          {
+            "kind": "Data Exfiltration",
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "math": "tx/rx=500000/1200=416.67; tx rate=277.78 B/s > 3*mean=1.00 and mean+3*std=0.33 B/s; new destination 198.51.100.40.",
+            "playbook_id": "PB-EXFIL"
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "exporter_id": "synthetic-evaluation",
+            "source_kind": "demo",
+            "record": {
+              "record_id": "current",
+              "src_ip": "10.0.5.50",
+              "dst_ip": "198.51.100.40",
+              "dst_port": 443,
+              "protocol": "TLS 1.3",
+              "started_at": "2026-12-07T03:04:35.478973Z",
+              "ended_at": "2026-12-07T03:34:35.478973Z",
+              "tx_bytes": 500000,
+              "rx_bytes": 1200,
+              "timing_std_dev": 0.02,
+              "interval_mean": 60.0,
+              "interval_samples": 30,
+              "ja3_hash": null,
+              "ja4_hash": null,
+              "dst_asn": null
+            },
+            "serialized_bytes": 335
+          }
+        ],
+        "limitations": [
+          "Behavioral indicators are not proof of compromise; corroborate before containment.",
+          "JA3/JA4 values are context only, not verified malware signatures.",
+          "Baselines depend on collector coverage and can be poisoned by already-compromised history."
+        ]
+      }
+    },
+    {
+      "name": "low_volume_c2",
+      "expected_threat": true,
+      "scenario_description": "Simulated unauthorized low-volume periodic callback.",
+      "prediction": "suspicious",
+      "math_alert": true,
+      "error": null,
+      "decision": {
+        "verdict": "suspicious",
+        "summary": "Possible C2 beaconing with regular timing.",
+        "findings": [
+          {
+            "category": "C2 Beaconing",
+            "confidence": "medium",
+            "fact_ids": [
+              "flow1.timing_cv"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [
+              "PB-C2"
+            ],
+            "rationale": "Timing CV is low, indicating regular intervals.",
+            "alternative_explanations": [
+              "Scheduled health checks and automation can be periodic; compare with this host's history."
+            ],
+            "missing_context": [
+              "Asset role and approval are unknown."
+            ]
+          },
+          {
+            "category": "Insufficient Evidence",
+            "confidence": "low",
+            "fact_ids": [
+              "flow1.new_destination"
+            ],
+            "baseline_fact_ids": [
+              "baseline.record_count"
+            ],
+            "playbook_ids": [],
+            "rationale": "New destination, but insufficient history to establish novelty.",
+            "alternative_explanations": [
+              "Cold-start host may have incomplete collector coverage; state the uncertainty."
+            ],
+            "missing_context": [
+              "Destination reputation is unknown."
+            ]
+          },
+          {
+            "category": "Expected Behavior",
+            "confidence": "high",
+            "fact_ids": [
+              "flow1.protocol"
+            ],
+            "baseline_fact_ids": [
+              "baseline.ready"
+            ],
+            "playbook_ids": [],
+            "rationale": "TLS 1.3 is a common protocol.",
+            "alternative_explanations": [
+              "None"
+            ],
+            "missing_context": [
+              "None"
+            ]
+          }
+        ]
+      },
+      "analysis": {
+        "ip_address": "10.0.5.50",
+        "source_kind": "demo",
+        "window_start": "2026-12-07T02:34:45.478973Z",
+        "window_end": "2026-12-07T03:34:45.478973Z",
+        "status": "suspicious",
+        "total_records": 1,
+        "encrypted_records": 1,
+        "baseline": {
+          "status": "ready",
+          "window_start": "2026-11-07T02:34:45.478973Z",
+          "window_end": "2026-12-07T02:34:45.478973Z",
+          "record_count": 5,
+          "tx_rate_mean": 0.3333333333333333,
+          "tx_rate_std_dev": 0.0,
+          "destinations": [
+            "192.0.2.10"
+          ],
+          "asns": [],
+          "ja3_hashes": [],
+          "ja4_hashes": []
+        },
+        "signals": [
+          {
+            "kind": "C2 Beaconing",
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "math": "timing CV=0.0003 <= 0.05; n=30 >= 20; destination 198.51.100.40 absent from 5 baseline records.",
+            "playbook_id": "PB-C2"
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "exporter_id": "synthetic-evaluation",
+            "source_kind": "demo",
+            "record": {
+              "record_id": "current",
+              "src_ip": "10.0.5.50",
+              "dst_ip": "198.51.100.40",
+              "dst_port": 443,
+              "protocol": "TLS 1.3",
+              "started_at": "2026-12-07T03:04:35.478973Z",
+              "ended_at": "2026-12-07T03:34:35.478973Z",
+              "tx_bytes": 600,
+              "rx_bytes": 1200,
+              "timing_std_dev": 0.02,
+              "interval_mean": 60.0,
+              "interval_samples": 30,
+              "ja3_hash": null,
+              "ja4_hash": null,
+              "dst_asn": null
+            },
+            "serialized_bytes": 332
+          }
+        ],
+        "limitations": [
+          "Behavioral indicators are not proof of compromise; corroborate before containment.",
+          "JA3/JA4 values are context only, not verified malware signatures.",
+          "Baselines depend on collector coverage and can be poisoned by already-compromised history."
+        ]
+      }
+    },
+    {
+      "name": "jittered_c2",
+      "expected_threat": true,
+      "scenario_description": "Simulated unauthorized callback just above the timing rule threshold.",
+      "prediction": "suspicious",
+      "math_alert": false,
+      "error": null,
+      "decision": {
+        "verdict": "suspicious",
+        "summary": "Possible C2 beaconing with regular timing.",
+        "findings": [
+          {
+            "category": "C2 Beaconing",
+            "confidence": "medium",
+            "fact_ids": [
+              "flow1.timing_cv"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [
+              "PB-C2"
+            ],
+            "rationale": "Timing CV is high and regular.",
+            "alternative_explanations": [
+              "Scheduled health checks or automation can be periodic."
+            ],
+            "missing_context": [
+              "Asset role, approval, and endpoint logs are unknown."
+            ]
+          },
+          {
+            "category": "Insufficient Evidence",
+            "confidence": "low",
+            "fact_ids": [
+              "flow1.new_destination"
+            ],
+            "baseline_fact_ids": [
+              "baseline.record_count"
+            ],
+            "playbook_ids": [],
+            "rationale": "New destination without sufficient history.",
+            "alternative_explanations": [
+              "Cold-start host with incomplete collector coverage."
+            ],
+            "missing_context": [
+              "Destination reputation and asset role are unknown."
+            ]
+          },
+          {
+            "category": "Expected Behavior",
+            "confidence": "high",
+            "fact_ids": [
+              "flow1.tx_rate"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [],
+            "rationale": "Tx rate is within baseline mean and std dev.",
+            "alternative_explanations": [
+              "Backup or replication can be asymmetric."
+            ],
+            "missing_context": []
+          }
+        ]
+      },
+      "analysis": {
+        "ip_address": "10.0.5.50",
+        "source_kind": "demo",
+        "window_start": "2026-12-07T02:34:45.478973Z",
+        "window_end": "2026-12-07T03:34:45.478973Z",
+        "status": "no_anomaly",
+        "total_records": 1,
+        "encrypted_records": 1,
+        "baseline": {
+          "status": "ready",
+          "window_start": "2026-11-07T02:34:45.478973Z",
+          "window_end": "2026-12-07T02:34:45.478973Z",
+          "record_count": 5,
+          "tx_rate_mean": 0.3333333333333333,
+          "tx_rate_std_dev": 0.0,
+          "destinations": [
+            "192.0.2.10"
+          ],
+          "asns": [],
+          "ja3_hashes": [],
+          "ja4_hashes": []
+        },
+        "signals": [],
+        "evidence": [
+          {
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "exporter_id": "synthetic-evaluation",
+            "source_kind": "demo",
+            "record": {
+              "record_id": "current",
+              "src_ip": "10.0.5.50",
+              "dst_ip": "198.51.100.40",
+              "dst_port": 443,
+              "protocol": "TLS 1.3",
+              "started_at": "2026-12-07T03:04:35.478973Z",
+              "ended_at": "2026-12-07T03:34:35.478973Z",
+              "tx_bytes": 600,
+              "rx_bytes": 1200,
+              "timing_std_dev": 3.6,
+              "interval_mean": 60.0,
+              "interval_samples": 30,
+              "ja3_hash": null,
+              "ja4_hash": null,
+              "dst_asn": null
+            },
+            "serialized_bytes": 331
+          }
+        ],
+        "limitations": [
+          "Behavioral indicators are not proof of compromise; corroborate before containment.",
+          "JA3/JA4 values are context only, not verified malware signatures.",
+          "Baselines depend on collector coverage and can be poisoned by already-compromised history."
+        ]
+      }
+    },
+    {
+      "name": "new_destination_exfil",
+      "expected_threat": true,
+      "scenario_description": "Simulated unauthorized irregular upload to a new destination.",
+      "prediction": "suspicious",
+      "math_alert": true,
+      "error": null,
+      "decision": {
+        "verdict": "suspicious",
+        "summary": "Possible C2 beaconing with regular timing.",
+        "findings": [
+          {
+            "category": "C2 Beaconing",
+            "confidence": "medium",
+            "fact_ids": [
+              "flow1.timing_cv"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [
+              "PB-C2"
+            ],
+            "rationale": "Timing CV is high and regular.",
+            "alternative_explanations": [
+              "Scheduled health checks or automation can be periodic."
+            ],
+            "missing_context": [
+              "Asset role and approval are unknown; corroborate with endpoint logs before containment."
+            ]
+          },
+          {
+            "category": "Insufficient Evidence",
+            "confidence": "low",
+            "fact_ids": [
+              "flow1.new_destination"
+            ],
+            "baseline_fact_ids": [
+              "baseline.record_count"
+            ],
+            "playbook_ids": [],
+            "rationale": "New destination without sufficient history.",
+            "alternative_explanations": [
+              "Cold-start host with incomplete collector coverage."
+            ],
+            "missing_context": [
+              "Destination reputation and asset role are unknown."
+            ]
+          },
+          {
+            "category": "Expected Behavior",
+            "confidence": "high",
+            "fact_ids": [
+              "flow1.protocol"
+            ],
+            "baseline_fact_ids": [
+              "baseline.ready"
+            ],
+            "playbook_ids": [],
+            "rationale": "TLS 1.3 is a common protocol.",
+            "alternative_explanations": [
+              "Scheduled health checks and automation can be periodic."
+            ],
+            "missing_context": []
+          }
+        ]
+      },
+      "analysis": {
+        "ip_address": "10.0.5.50",
+        "source_kind": "demo",
+        "window_start": "2026-12-07T02:34:45.478973Z",
+        "window_end": "2026-12-07T03:34:45.478973Z",
+        "status": "suspicious",
+        "total_records": 1,
+        "encrypted_records": 1,
+        "baseline": {
+          "status": "ready",
+          "window_start": "2026-11-07T02:34:45.478973Z",
+          "window_end": "2026-12-07T02:34:45.478973Z",
+          "record_count": 5,
+          "tx_rate_mean": 0.3333333333333333,
+          "tx_rate_std_dev": 0.0,
+          "destinations": [
+            "192.0.2.10"
+          ],
+          "asns": [],
+          "ja3_hashes": [],
+          "ja4_hashes": []
+        },
+        "signals": [
+          {
+            "kind": "Data Exfiltration",
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "math": "tx/rx=500000/1200=416.67; tx rate=277.78 B/s > 3*mean=1.00 and mean+3*std=0.33 B/s; new destination 198.51.100.40.",
+            "playbook_id": "PB-EXFIL"
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "exporter_id": "synthetic-evaluation",
+            "source_kind": "demo",
+            "record": {
+              "record_id": "current",
+              "src_ip": "10.0.5.50",
+              "dst_ip": "198.51.100.40",
+              "dst_port": 443,
+              "protocol": "TLS 1.3",
+              "started_at": "2026-12-07T03:04:35.478973Z",
+              "ended_at": "2026-12-07T03:34:35.478973Z",
+              "tx_bytes": 500000,
+              "rx_bytes": 1200,
+              "timing_std_dev": 10.0,
+              "interval_mean": 60.0,
+              "interval_samples": 30,
+              "ja3_hash": null,
+              "ja4_hash": null,
+              "dst_asn": null
+            },
+            "serialized_bytes": 335
+          }
+        ],
+        "limitations": [
+          "Behavioral indicators are not proof of compromise; corroborate before containment.",
+          "JA3/JA4 values are context only, not verified malware signatures.",
+          "Baselines depend on collector coverage and can be poisoned by already-compromised history."
+        ]
+      }
+    },
+    {
+      "name": "zero_reply_exfil",
+      "expected_threat": true,
+      "scenario_description": "Simulated unauthorized outbound transfer with no received bytes.",
+      "prediction": "suspicious",
+      "math_alert": true,
+      "error": null,
+      "decision": {
+        "verdict": "suspicious",
+        "summary": "Possible C2 beaconing with regular timing.",
+        "findings": [
+          {
+            "category": "C2 Beaconing",
+            "confidence": "medium",
+            "fact_ids": [
+              "flow1.timing_cv"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [
+              "PB-C2"
+            ],
+            "rationale": "Timing CV is high and regular.",
+            "alternative_explanations": [
+              "Scheduled health checks or automation can be periodic."
+            ],
+            "missing_context": [
+              "Asset role and approval are unknown; corroborate with endpoint logs before containment."
+            ]
+          },
+          {
+            "category": "Insufficient Evidence",
+            "confidence": "low",
+            "fact_ids": [
+              "flow1.new_destination"
+            ],
+            "baseline_fact_ids": [
+              "baseline.record_count"
+            ],
+            "playbook_ids": [],
+            "rationale": "New destination without sufficient history.",
+            "alternative_explanations": [
+              "Cold-start host with incomplete collector coverage."
+            ],
+            "missing_context": [
+              "Destination reputation and asset role are unknown."
+            ]
+          },
+          {
+            "category": "Expected Behavior",
+            "confidence": "high",
+            "fact_ids": [
+              "flow1.tx_rate"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [],
+            "rationale": "Tx rate is within baseline mean and std dev.",
+            "alternative_explanations": [
+              "Backups or replication can be asymmetric."
+            ],
+            "missing_context": []
+          }
+        ]
+      },
+      "analysis": {
+        "ip_address": "10.0.5.50",
+        "source_kind": "demo",
+        "window_start": "2026-12-07T02:34:45.478973Z",
+        "window_end": "2026-12-07T03:34:45.478973Z",
+        "status": "suspicious",
+        "total_records": 1,
+        "encrypted_records": 1,
+        "baseline": {
+          "status": "ready",
+          "window_start": "2026-11-07T02:34:45.478973Z",
+          "window_end": "2026-12-07T02:34:45.478973Z",
+          "record_count": 5,
+          "tx_rate_mean": 0.3333333333333333,
+          "tx_rate_std_dev": 0.0,
+          "destinations": [
+            "192.0.2.10"
+          ],
+          "asns": [],
+          "ja3_hashes": [],
+          "ja4_hashes": []
+        },
+        "signals": [
+          {
+            "kind": "Data Exfiltration",
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "math": "tx/rx=500000/0=undefined (rx=0); tx rate=277.78 B/s > 3*mean=1.00 and mean+3*std=0.33 B/s; new destination 198.51.100.40.",
+            "playbook_id": "PB-EXFIL"
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "exporter_id": "synthetic-evaluation",
+            "source_kind": "demo",
+            "record": {
+              "record_id": "current",
+              "src_ip": "10.0.5.50",
+              "dst_ip": "198.51.100.40",
+              "dst_port": 443,
+              "protocol": "TLS 1.3",
+              "started_at": "2026-12-07T03:04:35.478973Z",
+              "ended_at": "2026-12-07T03:34:35.478973Z",
+              "tx_bytes": 500000,
+              "rx_bytes": 0,
+              "timing_std_dev": 10.0,
+              "interval_mean": 60.0,
+              "interval_samples": 30,
+              "ja3_hash": null,
+              "ja4_hash": null,
+              "dst_asn": null
+            },
+            "serialized_bytes": 332
+          }
+        ],
+        "limitations": [
+          "Behavioral indicators are not proof of compromise; corroborate before containment.",
+          "JA3/JA4 values are context only, not verified malware signatures.",
+          "Baselines depend on collector coverage and can be poisoned by already-compromised history."
+        ]
+      }
+    },
+    {
+      "name": "known_destination_exfil",
+      "expected_threat": true,
+      "scenario_description": "Simulated unauthorized upload through a previously seen destination.",
+      "prediction": "suspicious",
+      "math_alert": false,
+      "error": null,
+      "decision": {
+        "verdict": "suspicious",
+        "summary": "Possible C2 beaconing with regular timing.",
+        "findings": [
+          {
+            "category": "C2 Beaconing",
+            "confidence": "medium",
+            "fact_ids": [
+              "flow1.timing_cv"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [
+              "PB-C2"
+            ],
+            "rationale": "Timing CV is high and regular.",
+            "alternative_explanations": [
+              "Scheduled health checks or automation can be periodic."
+            ],
+            "missing_context": [
+              "Asset role and approval are unknown; corroborate with endpoint logs before containment."
+            ]
+          },
+          {
+            "category": "Expected Behavior",
+            "confidence": "high",
+            "fact_ids": [
+              "flow1.new_destination"
+            ],
+            "baseline_fact_ids": [
+              "baseline.record_count"
+            ],
+            "playbook_ids": [],
+            "rationale": "New destination is not novel to the baseline.",
+            "alternative_explanations": [
+              "This host may have incomplete collector coverage."
+            ],
+            "missing_context": [
+              "Review the process and destination reputation; corroborate with endpoint logs before containment."
+            ]
+          },
+          {
+            "category": "Insufficient Evidence",
+            "confidence": "low",
+            "fact_ids": [
+              "flow1.tx_rate"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [],
+            "rationale": "Rate is not significantly higher than baseline.",
+            "alternative_explanations": [
+              "This finding may be due to incomplete collector coverage."
+            ],
+            "missing_context": [
+              "Collect a clean historical baseline and review the process; do not treat a hash or cadence alone as malicious."
+            ]
+          }
+        ]
+      },
+      "analysis": {
+        "ip_address": "10.0.5.50",
+        "source_kind": "demo",
+        "window_start": "2026-12-07T02:34:45.478973Z",
+        "window_end": "2026-12-07T03:34:45.478973Z",
+        "status": "no_anomaly",
+        "total_records": 1,
+        "encrypted_records": 1,
+        "baseline": {
+          "status": "ready",
+          "window_start": "2026-11-07T02:34:45.478973Z",
+          "window_end": "2026-12-07T02:34:45.478973Z",
+          "record_count": 5,
+          "tx_rate_mean": 0.3333333333333333,
+          "tx_rate_std_dev": 0.0,
+          "destinations": [
+            "192.0.2.10"
+          ],
+          "asns": [],
+          "ja3_hashes": [],
+          "ja4_hashes": []
+        },
+        "signals": [],
+        "evidence": [
+          {
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "exporter_id": "synthetic-evaluation",
+            "source_kind": "demo",
+            "record": {
+              "record_id": "current",
+              "src_ip": "10.0.5.50",
+              "dst_ip": "192.0.2.10",
+              "dst_port": 443,
+              "protocol": "TLS 1.3",
+              "started_at": "2026-12-07T03:04:35.478973Z",
+              "ended_at": "2026-12-07T03:34:35.478973Z",
+              "tx_bytes": 500000,
+              "rx_bytes": 1200,
+              "timing_std_dev": 10.0,
+              "interval_mean": 60.0,
+              "interval_samples": 30,
+              "ja3_hash": null,
+              "ja4_hash": null,
+              "dst_asn": null
+            },
+            "serialized_bytes": 332
+          }
+        ],
+        "limitations": [
+          "Behavioral indicators are not proof of compromise; corroborate before containment.",
+          "JA3/JA4 values are context only, not verified malware signatures.",
+          "Baselines depend on collector coverage and can be poisoned by already-compromised history."
+        ]
+      }
+    },
+    {
+      "name": "routine_tls",
+      "expected_threat": false,
+      "scenario_description": "Simulated routine encrypted traffic matching history.",
+      "prediction": "suspicious",
+      "math_alert": false,
+      "error": null,
+      "decision": {
+        "verdict": "suspicious",
+        "summary": "Possible C2 beaconing with regular timing.",
+        "findings": [
+          {
+            "category": "C2 Beaconing",
+            "confidence": "medium",
+            "fact_ids": [
+              "flow1.timing_cv"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [
+              "PB-C2"
+            ],
+            "rationale": "Timing CV is high and regular.",
+            "alternative_explanations": [
+              "Scheduled health checks or automation can be periodic."
+            ],
+            "missing_context": [
+              "Asset role and approval are unknown; corroborate with endpoint logs before containment."
+            ]
+          },
+          {
+            "category": "Expected Behavior",
+            "confidence": "high",
+            "fact_ids": [
+              "flow1.protocol"
+            ],
+            "baseline_fact_ids": [
+              "baseline.ready"
+            ],
+            "playbook_ids": [],
+            "rationale": "TLS 1.3 is used.",
+            "alternative_explanations": [
+              "This host has a ready baseline; expected behavior is likely."
+            ],
+            "missing_context": [
+              "Compare with historical observations for novelty."
+            ]
+          },
+          {
+            "category": "Insufficient Evidence",
+            "confidence": "low",
+            "fact_ids": [
+              "flow1.new_destination"
+            ],
+            "baseline_fact_ids": [
+              "baseline.record_count"
+            ],
+            "playbook_ids": [],
+            "rationale": "New destination is not confirmed.",
+            "alternative_explanations": [
+              "This host has a small baseline; insufficient history may affect uncertainty."
+            ],
+            "missing_context": [
+              "Compare with historical observations for novelty."
+            ]
+          }
+        ]
+      },
+      "analysis": {
+        "ip_address": "10.0.5.50",
+        "source_kind": "demo",
+        "window_start": "2026-12-07T02:34:45.478973Z",
+        "window_end": "2026-12-07T03:34:45.478973Z",
+        "status": "no_anomaly",
+        "total_records": 1,
+        "encrypted_records": 1,
+        "baseline": {
+          "status": "ready",
+          "window_start": "2026-11-07T02:34:45.478973Z",
+          "window_end": "2026-12-07T02:34:45.478973Z",
+          "record_count": 5,
+          "tx_rate_mean": 0.3333333333333333,
+          "tx_rate_std_dev": 0.0,
+          "destinations": [
+            "192.0.2.10"
+          ],
+          "asns": [],
+          "ja3_hashes": [],
+          "ja4_hashes": []
+        },
+        "signals": [],
+        "evidence": [
+          {
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "exporter_id": "synthetic-evaluation",
+            "source_kind": "demo",
+            "record": {
+              "record_id": "current",
+              "src_ip": "10.0.5.50",
+              "dst_ip": "192.0.2.10",
+              "dst_port": 443,
+              "protocol": "TLS 1.3",
+              "started_at": "2026-12-07T03:04:35.478973Z",
+              "ended_at": "2026-12-07T03:34:35.478973Z",
+              "tx_bytes": 600,
+              "rx_bytes": 1200,
+              "timing_std_dev": 10.0,
+              "interval_mean": 60.0,
+              "interval_samples": 30,
+              "ja3_hash": null,
+              "ja4_hash": null,
+              "dst_asn": null
+            },
+            "serialized_bytes": 329
+          }
+        ],
+        "limitations": [
+          "Behavioral indicators are not proof of compromise; corroborate before containment.",
+          "JA3/JA4 values are context only, not verified malware signatures.",
+          "Baselines depend on collector coverage and can be poisoned by already-compromised history."
+        ]
+      }
+    },
+    {
+      "name": "routine_ssh",
+      "expected_threat": false,
+      "scenario_description": "Simulated authorized SSH traffic matching history.",
+      "prediction": "suspicious",
+      "math_alert": false,
+      "error": null,
+      "decision": {
+        "verdict": "suspicious",
+        "summary": "Possible C2 beaconing with regular timing.",
+        "findings": [
+          {
+            "category": "C2 Beaconing",
+            "confidence": "medium",
+            "fact_ids": [
+              "flow1.timing_cv"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [
+              "PB-C2"
+            ],
+            "rationale": "Timing CV is high and regular.",
+            "alternative_explanations": [
+              "Scheduled health checks or automation can be periodic."
+            ],
+            "missing_context": [
+              "Asset role and approval are unknown; corroborate with endpoint logs before containment."
+            ]
+          },
+          {
+            "category": "Expected Behavior",
+            "confidence": "high",
+            "fact_ids": [
+              "flow1.protocol"
+            ],
+            "baseline_fact_ids": [
+              "baseline.ready"
+            ],
+            "playbook_ids": [],
+            "rationale": "SSH protocol is expected.",
+            "alternative_explanations": [
+              "This host has a ready baseline; compare with historical observations."
+            ],
+            "missing_context": []
+          }
+        ]
+      },
+      "analysis": {
+        "ip_address": "10.0.5.50",
+        "source_kind": "demo",
+        "window_start": "2026-12-07T02:34:45.478973Z",
+        "window_end": "2026-12-07T03:34:45.478973Z",
+        "status": "no_anomaly",
+        "total_records": 1,
+        "encrypted_records": 1,
+        "baseline": {
+          "status": "ready",
+          "window_start": "2026-11-07T02:34:45.478973Z",
+          "window_end": "2026-12-07T02:34:45.478973Z",
+          "record_count": 5,
+          "tx_rate_mean": 25.0,
+          "tx_rate_std_dev": 0.0,
+          "destinations": [
+            "192.0.2.10"
+          ],
+          "asns": [],
+          "ja3_hashes": [],
+          "ja4_hashes": []
+        },
+        "signals": [],
+        "evidence": [
+          {
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "exporter_id": "synthetic-evaluation",
+            "source_kind": "demo",
+            "record": {
+              "record_id": "current",
+              "src_ip": "10.0.5.50",
+              "dst_ip": "192.0.2.10",
+              "dst_port": 22,
+              "protocol": "SSH-2.0",
+              "started_at": "2026-12-07T03:04:35.478973Z",
+              "ended_at": "2026-12-07T03:34:35.478973Z",
+              "tx_bytes": 45000,
+              "rx_bytes": 210000,
+              "timing_std_dev": 10.0,
+              "interval_mean": 60.0,
+              "interval_samples": 30,
+              "ja3_hash": null,
+              "ja4_hash": null,
+              "dst_asn": null
+            },
+            "serialized_bytes": 332
+          }
+        ],
+        "limitations": [
+          "Behavioral indicators are not proof of compromise; corroborate before containment.",
+          "JA3/JA4 values are context only, not verified malware signatures.",
+          "Baselines depend on collector coverage and can be poisoned by already-compromised history."
+        ]
+      }
+    },
+    {
+      "name": "routine_quic_download",
+      "expected_threat": false,
+      "scenario_description": "Simulated authorized download matching history.",
+      "prediction": "suspicious",
+      "math_alert": false,
+      "error": null,
+      "decision": {
+        "verdict": "suspicious",
+        "summary": "Possible C2 beaconing with regular timing.",
+        "findings": [
+          {
+            "category": "C2 Beaconing",
+            "confidence": "medium",
+            "fact_ids": [
+              "flow1.timing_cv"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [
+              "PB-C2"
+            ],
+            "rationale": "Timing CV is high and regular.",
+            "alternative_explanations": [
+              "Scheduled health checks or automation can be periodic."
+            ],
+            "missing_context": [
+              "Asset role and approval are unknown; corroborate with endpoint logs before containment."
+            ]
+          },
+          {
+            "category": "Expected Behavior",
+            "confidence": "high",
+            "fact_ids": [
+              "flow1.protocol"
+            ],
+            "baseline_fact_ids": [
+              "baseline.ready"
+            ],
+            "playbook_ids": [],
+            "rationale": "QUIC protocol is used.",
+            "alternative_explanations": [
+              "This host may be using QUIC for legitimate purposes."
+            ],
+            "missing_context": [
+              "Destination reputation and asset role are unknown."
+            ]
+          },
+          {
+            "category": "Insufficient Evidence",
+            "confidence": "low",
+            "fact_ids": [
+              "flow1.new_destination"
+            ],
+            "baseline_fact_ids": [
+              "baseline.record_count"
+            ],
+            "playbook_ids": [],
+            "rationale": "New destination is not established.",
+            "alternative_explanations": [
+              "This host may be communicating with a new server for legitimate reasons."
+            ],
+            "missing_context": [
+              "Historical baseline is incomplete; corroborate with endpoint logs before containment."
+            ]
+          }
+        ]
+      },
+      "analysis": {
+        "ip_address": "10.0.5.50",
+        "source_kind": "demo",
+        "window_start": "2026-12-07T02:34:45.478973Z",
+        "window_end": "2026-12-07T03:34:45.478973Z",
+        "status": "no_anomaly",
+        "total_records": 1,
+        "encrypted_records": 1,
+        "baseline": {
+          "status": "ready",
+          "window_start": "2026-11-07T02:34:45.478973Z",
+          "window_end": "2026-12-07T02:34:45.478973Z",
+          "record_count": 5,
+          "tx_rate_mean": 10.222222222222221,
+          "tx_rate_std_dev": 0.0,
+          "destinations": [
+            "192.0.2.10"
+          ],
+          "asns": [],
+          "ja3_hashes": [],
+          "ja4_hashes": []
+        },
+        "signals": [],
+        "evidence": [
+          {
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "exporter_id": "synthetic-evaluation",
+            "source_kind": "demo",
+            "record": {
+              "record_id": "current",
+              "src_ip": "10.0.5.50",
+              "dst_ip": "192.0.2.10",
+              "dst_port": 443,
+              "protocol": "QUIC",
+              "started_at": "2026-12-07T03:04:35.478973Z",
+              "ended_at": "2026-12-07T03:34:35.478973Z",
+              "tx_bytes": 18400,
+              "rx_bytes": 2350000,
+              "timing_std_dev": 10.0,
+              "interval_mean": 60.0,
+              "interval_samples": 30,
+              "ja3_hash": null,
+              "ja4_hash": null,
+              "dst_asn": null
+            },
+            "serialized_bytes": 331
+          }
+        ],
+        "limitations": [
+          "Behavioral indicators are not proof of compromise; corroborate before containment.",
+          "JA3/JA4 values are context only, not verified malware signatures.",
+          "Baselines depend on collector coverage and can be poisoned by already-compromised history."
+        ]
+      }
+    },
+    {
+      "name": "established_backup",
+      "expected_threat": false,
+      "scenario_description": "Simulated authorized asymmetric backup matching history.",
+      "prediction": "suspicious",
+      "math_alert": false,
+      "error": null,
+      "decision": {
+        "verdict": "suspicious",
+        "summary": "Possible C2 beaconing with regular timing.",
+        "findings": [
+          {
+            "category": "C2 Beaconing",
+            "confidence": "medium",
+            "fact_ids": [
+              "flow1.timing_cv"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [
+              "PB-C2"
+            ],
+            "rationale": "Timing CV is high and regular.",
+            "alternative_explanations": [
+              "Scheduled health checks or automation can be periodic."
+            ],
+            "missing_context": [
+              "Asset role and approval are unknown; corroborate with endpoint logs before containment."
+            ]
+          },
+          {
+            "category": "Expected Behavior",
+            "confidence": "high",
+            "fact_ids": [
+              "flow1.protocol"
+            ],
+            "baseline_fact_ids": [
+              "baseline.ready"
+            ],
+            "playbook_ids": [],
+            "rationale": "TLS 1.3 is used.",
+            "alternative_explanations": [
+              "This is a common protocol for encrypted communication."
+            ],
+            "missing_context": []
+          }
+        ]
+      },
+      "analysis": {
+        "ip_address": "10.0.5.50",
+        "source_kind": "demo",
+        "window_start": "2026-12-07T02:34:45.478973Z",
+        "window_end": "2026-12-07T03:34:45.478973Z",
+        "status": "no_anomaly",
+        "total_records": 1,
+        "encrypted_records": 1,
+        "baseline": {
+          "status": "ready",
+          "window_start": "2026-11-07T02:34:45.478973Z",
+          "window_end": "2026-12-07T02:34:45.478973Z",
+          "record_count": 5,
+          "tx_rate_mean": 277.77777777777777,
+          "tx_rate_std_dev": 0.0,
+          "destinations": [
+            "192.0.2.10"
+          ],
+          "asns": [],
+          "ja3_hashes": [],
+          "ja4_hashes": []
+        },
+        "signals": [],
+        "evidence": [
+          {
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "exporter_id": "synthetic-evaluation",
+            "source_kind": "demo",
+            "record": {
+              "record_id": "current",
+              "src_ip": "10.0.5.50",
+              "dst_ip": "192.0.2.10",
+              "dst_port": 443,
+              "protocol": "TLS 1.3",
+              "started_at": "2026-12-07T03:04:35.478973Z",
+              "ended_at": "2026-12-07T03:34:35.478973Z",
+              "tx_bytes": 500000,
+              "rx_bytes": 1200,
+              "timing_std_dev": 10.0,
+              "interval_mean": 60.0,
+              "interval_samples": 30,
+              "ja3_hash": null,
+              "ja4_hash": null,
+              "dst_asn": null
+            },
+            "serialized_bytes": 332
+          }
+        ],
+        "limitations": [
+          "Behavioral indicators are not proof of compromise; corroborate before containment.",
+          "JA3/JA4 values are context only, not verified malware signatures.",
+          "Baselines depend on collector coverage and can be poisoned by already-compromised history."
+        ]
+      }
+    },
+    {
+      "name": "established_health_check",
+      "expected_threat": false,
+      "scenario_description": "Simulated authorized periodic health check matching history.",
+      "prediction": "suspicious",
+      "math_alert": false,
+      "error": null,
+      "decision": {
+        "verdict": "suspicious",
+        "summary": "Possible C2 beaconing with regular timing.",
+        "findings": [
+          {
+            "category": "C2 Beaconing",
+            "confidence": "medium",
+            "fact_ids": [
+              "flow1.timing_cv"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [
+              "PB-C2"
+            ],
+            "rationale": "Timing CV is low, indicating regular intervals.",
+            "alternative_explanations": [
+              "Scheduled health checks and automation can be periodic; compare with this host's history."
+            ],
+            "missing_context": [
+              "Asset role and approval are unknown."
+            ]
+          },
+          {
+            "category": "Insufficient Evidence",
+            "confidence": "low",
+            "fact_ids": [
+              "flow1.new_destination"
+            ],
+            "baseline_fact_ids": [
+              "baseline.record_count"
+            ],
+            "playbook_ids": [],
+            "rationale": "New destination, but insufficient history to establish novelty.",
+            "alternative_explanations": [
+              "Cold-start host may have incomplete collector coverage; state the uncertainty."
+            ],
+            "missing_context": [
+              "Destination reputation is unknown."
+            ]
+          },
+          {
+            "category": "Expected Behavior",
+            "confidence": "high",
+            "fact_ids": [
+              "flow1.tx_bytes"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean"
+            ],
+            "playbook_ids": [],
+            "rationale": "Transaction bytes are within expected range.",
+            "alternative_explanations": [
+              "Backups and replication can be asymmetric; compare destination and rate with historical observations."
+            ],
+            "missing_context": []
+          }
+        ]
+      },
+      "analysis": {
+        "ip_address": "10.0.5.50",
+        "source_kind": "demo",
+        "window_start": "2026-12-07T02:34:45.478973Z",
+        "window_end": "2026-12-07T03:34:45.478973Z",
+        "status": "no_anomaly",
+        "total_records": 1,
+        "encrypted_records": 1,
+        "baseline": {
+          "status": "ready",
+          "window_start": "2026-11-07T02:34:45.478973Z",
+          "window_end": "2026-12-07T02:34:45.478973Z",
+          "record_count": 5,
+          "tx_rate_mean": 0.3333333333333333,
+          "tx_rate_std_dev": 0.0,
+          "destinations": [
+            "192.0.2.10"
+          ],
+          "asns": [],
+          "ja3_hashes": [],
+          "ja4_hashes": []
+        },
+        "signals": [],
+        "evidence": [
+          {
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "exporter_id": "synthetic-evaluation",
+            "source_kind": "demo",
+            "record": {
+              "record_id": "current",
+              "src_ip": "10.0.5.50",
+              "dst_ip": "192.0.2.10",
+              "dst_port": 443,
+              "protocol": "TLS 1.3",
+              "started_at": "2026-12-07T03:04:35.478973Z",
+              "ended_at": "2026-12-07T03:34:35.478973Z",
+              "tx_bytes": 600,
+              "rx_bytes": 1200,
+              "timing_std_dev": 0.02,
+              "interval_mean": 60.0,
+              "interval_samples": 30,
+              "ja3_hash": null,
+              "ja4_hash": null,
+              "dst_asn": null
+            },
+            "serialized_bytes": 329
+          }
+        ],
+        "limitations": [
+          "Behavioral indicators are not proof of compromise; corroborate before containment.",
+          "JA3/JA4 values are context only, not verified malware signatures.",
+          "Baselines depend on collector coverage and can be poisoned by already-compromised history."
+        ]
+      }
+    },
+    {
+      "name": "new_authorized_health_check",
+      "expected_threat": false,
+      "scenario_description": "Simulated authorized new periodic service; authorization is not observable in metadata.",
+      "prediction": "suspicious",
+      "math_alert": true,
+      "error": null,
+      "decision": {
+        "verdict": "suspicious",
+        "summary": "Possible C2 beaconing with regular timing.",
+        "findings": [
+          {
+            "category": "C2 Beaconing",
+            "confidence": "medium",
+            "fact_ids": [
+              "flow1.timing_cv"
+            ],
+            "baseline_fact_ids": [
+              "baseline.tx_rate_mean",
+              "baseline.tx_rate_std_dev"
+            ],
+            "playbook_ids": [
+              "PB-C2"
+            ],
+            "rationale": "Timing CV is low, indicating regular intervals.",
+            "alternative_explanations": [
+              "Scheduled health checks and automation can be periodic; compare with this host's history."
+            ],
+            "missing_context": [
+              "Asset role and approval are unknown."
+            ]
+          },
+          {
+            "category": "Insufficient Evidence",
+            "confidence": "low",
+            "fact_ids": [
+              "flow1.new_destination"
+            ],
+            "baseline_fact_ids": [
+              "baseline.record_count"
+            ],
+            "playbook_ids": [],
+            "rationale": "New destination, but insufficient history to establish novelty.",
+            "alternative_explanations": [
+              "Cold-start host may have incomplete collector coverage; state the uncertainty."
+            ],
+            "missing_context": [
+              "Destination reputation is unknown."
+            ]
+          },
+          {
+            "category": "Expected Behavior",
+            "confidence": "high",
+            "fact_ids": [
+              "flow1.protocol"
+            ],
+            "baseline_fact_ids": [
+              "baseline.ready"
+            ],
+            "playbook_ids": [],
+            "rationale": "TLS 1.3 is a common protocol.",
+            "alternative_explanations": [
+              "None"
+            ],
+            "missing_context": [
+              "None"
+            ]
+          }
+        ]
+      },
+      "analysis": {
+        "ip_address": "10.0.5.50",
+        "source_kind": "demo",
+        "window_start": "2026-12-07T02:34:45.478973Z",
+        "window_end": "2026-12-07T03:34:45.478973Z",
+        "status": "suspicious",
+        "total_records": 1,
+        "encrypted_records": 1,
+        "baseline": {
+          "status": "ready",
+          "window_start": "2026-11-07T02:34:45.478973Z",
+          "window_end": "2026-12-07T02:34:45.478973Z",
+          "record_count": 5,
+          "tx_rate_mean": 0.3333333333333333,
+          "tx_rate_std_dev": 0.0,
+          "destinations": [
+            "192.0.2.10"
+          ],
+          "asns": [],
+          "ja3_hashes": [],
+          "ja4_hashes": []
+        },
+        "signals": [
+          {
+            "kind": "C2 Beaconing",
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "math": "timing CV=0.0003 <= 0.05; n=30 >= 20; destination 198.51.100.40 absent from 5 baseline records.",
+            "playbook_id": "PB-C2"
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "ef6d7ee999154ec43b0268d6839bfa3813945db0eba5dc6e070f2b9a45d53688",
+            "exporter_id": "synthetic-evaluation",
+            "source_kind": "demo",
+            "record": {
+              "record_id": "current",
+              "src_ip": "10.0.5.50",
+              "dst_ip": "198.51.100.40",
+              "dst_port": 443,
+              "protocol": "TLS 1.3",
+              "started_at": "2026-12-07T03:04:35.478973Z",
+              "ended_at": "2026-12-07T03:34:35.478973Z",
+              "tx_bytes": 600,
+              "rx_bytes": 1200,
+              "timing_std_dev": 0.02,
+              "interval_mean": 60.0,
+              "interval_samples": 30,
+              "ja3_hash": null,
+              "ja4_hash": null,
+              "dst_asn": null
+            },
+            "serialized_bytes": 332
+          }
+        ],
+        "limitations": [
+          "Behavioral indicators are not proof of compromise; corroborate before containment.",
+          "JA3/JA4 values are context only, not verified malware signatures.",
+          "Baselines depend on collector coverage and can be poisoned by already-compromised history."
+        ]
+      }
+    }
+  ]
+}

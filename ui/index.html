@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ETA-Hunter | Encrypted Traffic Analysis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: { colors: { gigamon: { orange: '#F36F21', dark: '#05080f', panel: '#0f1422', border: '#1f2937', text: '#9ca3af', white: '#f3f4f6' } } }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #05080f; color: #9ca3af; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #374151; border-radius: 2px; }
+        .nav-btn.active { background-color: #F36F21; color: white; }
+        .host-item.active { background-color: #1f2937; border-left: 3px solid #F36F21; }
+        .sub-tab.active { color: #F36F21; border-bottom: 2px solid #F36F21; }
+        .eta-property-grid { display: grid; grid-template-columns: 140px 1fr; gap: 8px; align-items: baseline; font-size: 13px; }
+        .eta-label { color: #6b7280; text-transform: uppercase; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; }
+        .eta-value { color: #e5e7eb; font-family: monospace; }
+    </style>
+</head>
+<body class="h-screen flex overflow-hidden text-sm">
+
+    <!-- Left Sidebar -->
+    <aside class="w-64 bg-gigamon-panel border-r border-gigamon-border flex flex-col shrink-0 z-20 shadow-xl">
+        <div class="h-14 flex items-center px-6 border-b border-gigamon-border bg-[#0B0F19]">
+            <i class="fa-solid fa-crosshairs text-gigamon-orange text-xl mr-3"></i>
+            <span class="text-white font-bold tracking-wide">ETA-Hunter <span class="text-gray-500 font-light px-1">|</span> Core</span>
+        </div>
+        <nav class="flex-1 py-4 space-y-2 px-3">
+            <button onclick="switchMainTab('dashboard')" id="nav-dashboard" class="nav-btn active w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left font-medium transition">
+                <i class="fa-solid fa-chart-network w-5 text-center"></i> AMX Dashboard
+            </button>
+            <button onclick="switchMainTab('chat')" id="nav-chat" class="nav-btn text-gray-400 w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left font-medium transition">
+                <i class="fa-solid fa-robot w-5 text-center"></i> Contextual AI Chat
+            </button>
+            <button onclick="switchMainTab('precryption')" id="nav-precryption" class="nav-btn text-gray-400 w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left font-medium transition">
+                <i class="fa-solid fa-unlock-keyhole w-5 text-center"></i> Precryption
+            </button>
+        </nav>
+        <div class="p-4 border-t border-gigamon-border text-xs text-gray-400">
+            Local read-only metadata · automatic refresh every 30 seconds
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col bg-[#05080f] relative overflow-hidden">
+        <section class="px-6 py-3 bg-gigamon-panel border-b border-gigamon-border" aria-label="Live session status">
+            <div id="session-details" class="text-xs text-gray-300">No active live session.</div>
+            <div id="session-message" role="status" class="text-xs text-amber-300 mt-1">Historical records are excluded from this view. Collector replay protection is unverified.</div>
+        </section>
+        <div class="px-6 py-2 flex gap-3 items-center">
+            <label for="analysis-window">Analysis window</label>
+            <select id="analysis-window" onchange="loadInventory()" class="bg-gray-800 rounded p-2">
+                <option value="15">Last 15 minutes</option>
+                <option value="5">Last 5 minutes</option>
+                <option value="60">Last 60 minutes</option>
+                <option value="" selected>Latest 200 rows (sample; no window)</option>
+            </select>
+            <span id="panel-reason" role="status" class="text-amber-400 text-xs"></span>
+            <input id="dashboard-action-token" type="password" autocomplete="off" hidden
+                placeholder="API bearer for authorized actions only" class="bg-gray-800 p-2 rounded">
+        </div>
+        <header class="h-14 border-b border-gigamon-border flex items-center justify-between px-6 bg-gigamon-panel shrink-0 shadow-sm z-10">
+            <h2 id="page-title" class="text-white font-semibold text-lg flex items-center gap-2">
+                Gigamon Insights: ETA-Hunter
+            </h2>
+            <div class="flex items-center gap-4">
+                <div id="api-auth-status" class="text-xs text-gray-400">Metadata API: connecting</div>
+                <div id="processor-status" class="text-xs text-gray-400">Processor: unknown</div>
+                <div id="poller-status" class="text-xs text-gray-400">Collector poll: unknown</div>
+                <div id="record-freshness-status" class="text-xs text-gray-400">Last live receipt: unknown</div>
+                <div id="status-indicator" role="status" aria-live="polite" class="text-xs text-gray-400 bg-gray-800 px-3 py-1 rounded-full border border-gray-700">Loading stored live metadata...</div>
+            </div>
+        </header>
+
+        <!-- TAB 1: AMX DASHBOARD -->
+        <div id="tab-dashboard" class="main-tab-content flex-1 flex flex-col h-full overflow-hidden">
+            
+            <!-- Internal Dashboard Sub-Tabs -->
+            <div class="px-6 pt-4 border-b border-gigamon-border bg-[#0B0F19] shrink-0 flex gap-6">
+                <button onclick="switchDashSubTab('overview')" id="sub-overview" class="sub-tab active pb-3 font-semibold text-sm transition tracking-wide hover:text-white">
+                    Fleet Overview
+                </button>
+                <button onclick="switchDashSubTab('host-analysis')" id="sub-host-analysis" class="sub-tab pb-3 font-semibold text-sm text-gray-500 hover:text-white transition tracking-wide">
+                    Host Telemetry Analysis
+                </button>
+            </div>
+
+            <!-- Sub-Tab 1: Overview -->
+            <div id="dash-view-overview" class="dash-sub-content flex-1 p-6 overflow-y-auto custom-scrollbar">
+                <section class="bg-gigamon-panel border border-emerald-800/60 rounded-lg overflow-hidden shadow-lg mb-6">
+                    <div class="p-4 border-b border-gigamon-border flex flex-wrap items-center justify-between gap-3">
+                        <div><h3 class="text-white font-semibold">Live encrypted traffic metadata</h3>
+                            <p class="text-xs text-gray-400 mt-1">Current session only · replay protection unverified · not a verdict</p></div>
+                        <button type="button" onclick="loadPureLive()" class="bg-emerald-800 rounded px-3 py-2 text-white">Refresh</button>
+                    </div>
+                    <p id="pure-live-status" role="status" class="px-4 py-3 text-xs text-amber-300">Loading projection…</p>
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 px-4 pb-4">
+                        <div class="bg-[#0B0F19] rounded p-3"><div class="text-xs text-gray-500">Displayed records</div><div id="pure-live-count" class="text-xl text-white">—</div></div>
+                        <div class="bg-[#0B0F19] rounded p-3"><div class="text-xs text-gray-500">Source IPs in displayed records</div><div id="pure-live-sources" class="text-xl text-white">—</div></div>
+                        <div class="bg-[#0B0F19] rounded p-3"><div class="text-xs text-gray-500">Destination IPs in displayed records</div><div id="pure-live-destinations" class="text-xl text-white">—</div></div>
+                        <div class="bg-[#0B0F19] rounded p-3"><div class="text-xs text-gray-500">Latest observed end</div><div id="pure-live-latest" class="text-sm text-white break-all">—</div></div>
+                    </div>
+                    <div class="overflow-x-auto"><table class="w-full text-left whitespace-nowrap">
+                        <thead class="bg-[#05080f] text-[10px] uppercase text-gray-500"><tr>
+                            <th class="px-4 py-3">Observed end</th><th class="px-4 py-3">Source</th><th class="px-4 py-3">Destination</th>
+                            <th class="px-4 py-3">Protocol / TLS</th><th class="px-4 py-3">TX / RX bytes</th>
+                            <th class="px-4 py-3">Duration / TX rate / peers</th><th class="px-4 py-3">Observed timing</th><th class="px-4 py-3">Prior baseline (not a verdict)</th>
+                        </tr></thead><tbody id="pure-live-table" class="divide-y divide-gray-800"></tbody>
+                    </table></div>
+                </section>
+            </div>
+
+            <!-- Sub-Tab 2: Host Telemetry Analysis -->
+            <div id="dash-view-host-analysis" class="dash-sub-content flex-1 flex hidden h-full">
+                <!-- Host List -->
+                <div class="w-64 bg-[#121826] border-r border-gigamon-border flex flex-col shrink-0">
+                    <div class="p-4 border-b border-gigamon-border text-[10px] font-bold uppercase text-gray-400 tracking-wide bg-[#0a0d14]">
+                        Select Target
+                    </div>
+                    <div id="analysis-host-list" class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1"></div>
+                </div>
+
+                <!-- Deep ETA Analysis Panel -->
+                <div class="flex-1 p-8 overflow-y-auto custom-scrollbar bg-[#05080f]">
+                    <div id="analysis-empty" class="space-y-4 text-gray-400">
+                        <h3 class="text-white">Stored window summary</h3>
+                        <div id="host-window-summary">Loading window metadata...</div>
+                        <div id="host-top-activity" class="space-y-2"></div>
+                    </div>
+
+                    <div id="analysis-content" class="hidden max-w-4xl mx-auto flex flex-col gap-6">
+                        <div id="host-selected-window" class="text-xs text-gray-400"></div>
+                        <label class="text-xs text-gray-400">Exact stored flow
+                            <select id="host-flow-select" onchange="selectHostGlobal(currentIp, true, this.value)" class="bg-gray-800 rounded p-2 w-full"></select>
+                        </label>
+                        <div id="host-telemetry-values" class="space-y-2 bg-gigamon-panel p-4 rounded"></div>
+                        <div id="host-derived-values" class="space-y-2 bg-gigamon-panel p-4 rounded"></div>
+                        <div id="host-ai-assessment" class="text-sm text-amber-400 bg-gigamon-panel p-4 rounded"></div>
+                        <div id="host-hunt-values" class="space-y-2 bg-gigamon-panel p-4 rounded"></div>
+                        <div id="host-fm-health" class="text-xs text-amber-400"></div>
+                        
+                        <!-- Header Box -->
+                        <div class="border-l-4 p-5 bg-gigamon-panel border-y border-r border-gigamon-border rounded-r-lg" id="ana-header-box">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <div class="text-xs text-gray-400 uppercase tracking-widest font-bold mb-1">ETA Investigation Target</div>
+                                    <h2 class="text-2xl text-white font-mono" id="analysis-ip">Unavailable</h2>
+                                </div>
+                                <div id="analysis-status-badge" class="px-3 py-1 rounded text-xs font-bold uppercase tracking-wider">
+                                    STATUS
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ETA Mathematical Analysis Module -->
+                        <div class="bg-[#121826] border border-gray-700 rounded-lg p-5 shadow-lg relative overflow-hidden" id="eta-analysis-panel">
+                            <div class="absolute inset-0 opacity-[0.02]" style="background-image: linear-gradient(#374151 1px, transparent 1px), linear-gradient(90deg, #374151 1px, transparent 1px); background-size: 20px 20px;"></div>
+                            <h3 class="text-gigamon-orange text-[10px] font-bold uppercase tracking-widest border-b border-gray-800 pb-2 mb-4 relative z-10">
+                                <i class="fa-solid fa-calculator mr-1"></i> ETA Mathematical Analysis
+                            </h3>
+                            <div class="grid grid-cols-3 gap-6 relative z-10">
+                                <div class="eta-property-grid !grid-cols-1 gap-1">
+                                    <div class="eta-label">Confidence Score</div>
+                                    <div class="eta-value text-white text-lg font-bold" id="ana-conf">Unavailable</div>
+                                    <div class="text-[10px] text-gray-500 mt-1">Sparsity Check</div>
+                                </div>
+                                <div class="eta-property-grid !grid-cols-1 gap-1 border-l border-gray-800 pl-4">
+                                    <div class="eta-label">Math Decision</div>
+                                    <div class="eta-value text-white font-bold" id="ana-decision">PENDING</div>
+                                    <div class="text-[10px] text-gray-500 mt-1">Deterministic State</div>
+                                </div>
+                                <div class="eta-property-grid !grid-cols-1 gap-1 border-l border-gray-800 pl-4">
+                                    <div class="eta-label">Behavioral Deviation</div>
+                                    <div class="eta-value text-white" id="ana-behav">Unavailable</div>
+                                    <div class="text-[10px] text-gray-500 mt-1">Host or /24 peer baseline</div>
+                                </div>
+                                <div class="eta-property-grid !grid-cols-1 gap-1">
+                                    <div class="eta-label">JA3 Anomaly</div>
+                                    <div class="eta-value text-white" id="ana-ja3-anomaly">Unavailable</div>
+                                    <div class="text-[10px] text-gray-500 mt-1">Cryptographic Fingerprint</div>
+                                </div>
+                                <div class="eta-property-grid !grid-cols-1 gap-1 border-l border-gray-800 pl-4">
+                                    <div class="eta-label">Timing Irregularity</div>
+                                    <div class="eta-value text-white" id="ana-timing">Unavailable</div>
+                                    <div class="text-[10px] text-gray-500 mt-1">Session Kinetics</div>
+                                </div>
+                                <div class="eta-property-grid !grid-cols-1 gap-1 border-l border-gray-800 pl-4">
+                                    <div class="eta-label">Routing Anomaly</div>
+                                    <div class="eta-value text-white" id="ana-asn-anomaly">Unavailable</div>
+                                    <div class="text-[10px] text-gray-500 mt-1">Routing Anomaly</div>
+                                </div>
+                            </div>
+                            <!-- Dynamic proof text -->
+                            <div id="ana-proof-text" class="mt-5 p-3 bg-[#0a0d14] border-l-4 border-gigamon-orange rounded text-sm text-gray-300 hidden relative z-10">
+                            </div>
+                        </div>
+
+                        <!-- Data Inspector Grid -->
+                        <div class="grid grid-cols-2 gap-6">
+                            <!-- Panel 1 -->
+                            <div class="bg-gigamon-panel border border-gigamon-border rounded-lg p-5">
+                                <h3 class="text-gray-400 text-[10px] font-bold uppercase tracking-widest border-b border-gray-800 pb-2 mb-3">Flow Context</h3>
+                                <div class="eta-property-grid">
+                                    <div class="eta-label">Provenance</div>
+                                    <div class="eta-value text-blue-300" id="ana-provenance">Unavailable</div>
+
+                                    <div class="eta-label">Destination IP</div>
+                                    <div class="eta-value text-white" id="ana-dst">Unavailable</div>
+
+                                    <div class="eta-label">DNS Context</div>
+                                    <div class="eta-value text-yellow-400" id="ana-dns">Unavailable</div>
+
+                                    <div class="eta-label">Observed start (window; UTC assumed)</div>
+                                    <div class="eta-value text-gray-400" id="ana-session-start">Unavailable</div>
+
+                                    <div class="eta-label">Observed end (window; UTC assumed)</div>
+                                    <div class="eta-value text-gray-400" id="ana-session-end">Unavailable</div>
+                                </div>
+                            </div>
+
+                            <!-- Panel 2 -->
+                            <div class="bg-gigamon-panel border border-gigamon-border rounded-lg p-5">
+                                <h3 class="text-gray-400 text-[10px] font-bold uppercase tracking-widest border-b border-gray-800 pb-2 mb-3">Cryptographic Profile</h3>
+                                <div class="eta-property-grid">
+                                    <div class="eta-label">TLS Version</div>
+                                    <div class="eta-value text-white" id="ana-tls">Unavailable</div>
+
+                                    <div class="eta-label">Cipher Suite</div>
+                                    <div class="eta-value text-gray-400 truncate w-48" id="ana-cipher">Unavailable</div>
+
+                                    <div class="eta-label">JA3 Hash</div>
+                                    <div class="eta-value text-gray-400" id="ana-ja3">Unavailable</div>
+
+                                    <div class="eta-label">JA3S Hash</div>
+                                    <div class="eta-value text-gray-400" id="ana-ja3s">Unavailable</div>
+                                </div>
+                            </div>
+
+                            <!-- Panel 3 (Full width) -->
+                            <div class="bg-gigamon-panel border border-gigamon-border rounded-lg p-5 col-span-2">
+                                <h3 class="text-gray-400 text-[10px] font-bold uppercase tracking-widest border-b border-gray-800 pb-2 mb-3">Volumetrics & TCP Kinetics</h3>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div class="eta-property-grid">
+                                        <div class="eta-label">TX Bytes</div>
+                                        <div class="eta-value text-white" id="ana-tx">Unavailable</div>
+                                        
+                                        <div class="eta-label">RX Bytes</div>
+                                        <div class="eta-value text-white" id="ana-rx">Unavailable</div>
+                                    </div>
+                                    <div class="eta-property-grid">
+                                        <div class="eta-label">TCP RTT</div>
+                                        <div class="eta-value text-white" id="ana-rtt">Unavailable</div>
+                                        
+                                        <div class="eta-label">TCP Flags</div>
+                                        <div class="eta-value text-gray-400" id="ana-flags">Unavailable</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="flex justify-end gap-3 mt-4 border-t border-gray-800 pt-6">
+                            <button onclick="switchMainTab('chat')" class="bg-gray-800 hover:bg-gray-700 text-white px-5 py-2 rounded text-xs font-bold transition flex items-center gap-2 border border-gray-600">
+                                <i class="fa-solid fa-robot"></i> Llama 3.1 Explain
+                            </button>
+                            <button id="ana-precrypt-btn" onclick="switchMainTab('precryption')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 rounded text-xs font-bold transition flex items-center gap-2 hidden">
+                                <i class="fa-solid fa-unlock-keyhole"></i> Precryption
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: CHAT -->
+        <div id="tab-chat" class="main-tab-content flex-1 flex hidden h-full">
+            <div class="w-72 bg-[#121826] border-r border-gigamon-border flex flex-col shrink-0">
+                <div class="p-4 border-b border-gigamon-border text-[10px] font-bold uppercase text-gray-400 tracking-wide bg-[#0a0d14]">Select Target for AI Query</div>
+                <div id="chat-host-list" class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1">
+                    <div class="text-center p-4 text-xs text-gray-500">No hosts loaded</div>
+                </div>
+            </div>
+            
+            <div class="flex-1 flex flex-col bg-[#05080f]">
+                <div class="p-4 border-b border-gigamon-border bg-[#0B0F19] flex justify-between items-center z-10 shadow-sm">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded bg-gradient-to-br from-blue-600 to-indigo-800 flex items-center justify-center text-white"><i class="fa-solid fa-robot"></i></div>
+                        <div>
+                            <div class="text-white font-semibold text-sm">ETA-Hunter Contextual AI</div>
+                            <div id="chat-context-label" class="text-xs text-gray-400">Context: Global Network View</div>
+                        </div>
+                        <button onclick="selectFleetContext()" class="px-3 py-2 text-xs border border-blue-700 rounded text-blue-300">
+                            Fleet-wide SOC
+                        </button>
+                    </div>
+                </div>
+
+                <div id="chat-messages" class="flex-1 p-6 overflow-y-auto custom-scrollbar flex flex-col gap-6 scroll-smooth">
+                    <div class="flex gap-4">
+                        <div class="w-8 h-8 rounded bg-gradient-to-br from-blue-600 to-indigo-800 flex items-center justify-center text-white shrink-0 shadow"><i class="fa-solid fa-robot text-xs"></i></div>
+                        <div class="bg-blue-900/10 border border-blue-800/30 rounded-2xl rounded-tl-sm p-4 text-sm text-gray-200 shadow-sm">
+                            Llama 3.1 explains the Python engine's evidence; indicators do not prove compromise. Select a host and enter "investigate" to begin.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4 bg-gigamon-panel border-t border-gigamon-border">
+                    <div class="relative">
+                        <input type="text" id="chat-input" placeholder="Query the AI about host behavior..." class="w-full bg-[#05080f] border border-gray-700 focus:border-blue-500 rounded-lg py-3 pl-4 pr-12 text-sm text-white outline-none" onkeypress="if(event.key === 'Enter') submitChat()">
+                        <button id="chat-send" onclick="submitChat()" class="absolute right-2 top-2 w-8 h-8 rounded bg-blue-600 hover:bg-blue-500 flex items-center justify-center text-white shadow">
+                            <i class="fa-solid fa-paper-plane text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: PRECRYPTION -->
+        <div id="tab-precryption" class="main-tab-content flex-1 flex hidden h-full">
+            <div class="w-72 bg-[#121826] border-r border-gigamon-border flex flex-col shrink-0">
+                <div class="p-4 border-b border-gigamon-border text-[10px] font-bold uppercase text-gray-400 tracking-wide bg-[#0a0d14]">Select a target (runs gated)</div>
+                <div id="precrypt-host-list" class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1">
+                    <div class="text-center p-4 text-xs text-gray-500">No hosts loaded</div>
+                </div>
+            </div>
+
+            <div class="flex-1 flex flex-col bg-[#05080f] p-8 overflow-y-auto custom-scrollbar items-center justify-center relative">
+                
+                <div id="precrypt-empty-state" class="text-center">
+                    <i class="fa-solid fa-server text-6xl text-gray-700 mb-4"></i>
+                    <h2 class="text-xl text-gray-500">Select a host to view capture authorization.</h2>
+                </div>
+
+                <div id="precrypt-studio" class="hidden bg-gigamon-panel border border-emerald-500/30 rounded-lg p-8 max-w-3xl w-full shadow-[0_0_20px_rgba(16,185,129,0.1)] relative">
+                    <div class="absolute inset-0 opacity-[0.03] pointer-events-none rounded-lg" style="background-image: repeating-linear-gradient(45deg, #10b981, #10b981 10px, transparent 10px, transparent 20px);"></div>
+                    
+                    <div class="relative z-10 flex flex-col items-center">
+                        <h2 class="text-2xl text-white font-bold mb-2">Gigamon Precryption™ Studio</h2>
+                        <p id="precrypt-mode-description" class="text-gray-400 mb-6 text-center">FM transport and experimental capture. PID attribution is unverified.</p>
+                        
+                        <div class="w-full bg-[#05080f] border border-gray-800 p-4 rounded text-center mb-6">
+                            <div class="text-gray-500 text-xs uppercase tracking-widest font-bold mb-1">Locked Target</div>
+                            <div class="text-emerald-400 font-mono text-xl" id="precrypt-target-display">No target selected</div>
+                            <div id="precrypt-lock-reason" class="text-amber-400 text-xs mt-2">Select a target; read-only mode refuses runs.</div>
+                        </div>
+
+                        <div id="precrypt-action-area" class="w-full">
+                            <label id="precrypt-token-label" class="block text-xs text-gray-500 uppercase font-bold mb-2 text-left">Dedicated live authorization token</label>
+                            <div class="flex gap-2">
+                                <input type="password" id="ebpf-auth-key" placeholder="Enter authorization token" autocomplete="off" class="flex-1 bg-[#0B0F19] border border-gray-700 focus:border-emerald-500 rounded px-4 py-3 text-sm text-white outline-none">
+                                <button onclick="runPrecryptionAuth()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 px-6 rounded shadow-lg transition flex items-center gap-2">
+                                    <i class="fa-solid fa-unlock-keyhole"></i> Run prototype
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="precrypt-result" class="hidden w-full text-left mt-4 border-t border-gray-800 pt-6">
+                            <div class="flex justify-between items-center mb-3">
+                                <div><span id="precrypt-badge" class="text-amber-400 px-2 py-1 rounded text-[10px] uppercase font-bold border">Unverified prototype</span></div>
+                                <div id="precrypt-pid" class="text-xs text-emerald-500 font-mono"></div>
+                            </div>
+                            
+                            <div class="bg-[#05080f] rounded border border-gray-700 p-4 shadow-inner">
+                                <div class="text-xs text-emerald-500 mb-2 font-bold uppercase">Prototype plaintext result:</div>
+                                <pre class="font-mono text-xs text-emerald-300 whitespace-pre-wrap leading-relaxed"></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        let currentIp = null;
+        let inventoryWindowEnd = null;
+        let inventorySource = null;
+        let inventoryMinutes = null;
+        let inventoryRevision = 0;
+        let fingerprintRevision = 0;
+        let fingerprintMode = false;
+        let stageOneReportId = null;
+        let captureId = null;
+        let capturedPid = null;
+        let demoChatContext = null;
+        let liveFlowSampleMode = false;
+        let readOnlyMode = true;
+        let livePrecryptionMode = true;
+
+        function resetIncidentEvidence() {
+            stageOneReportId = null;
+            captureId = null;
+            capturedPid = null;
+            demoChatContext = null;
+            byId('incident-report-action')?.remove();
+            byId('precrypt-result').classList.add('hidden');
+        }
+        let chatPending = false;
+        let precryptPending = false;
+        let inventoryHosts = [];
+        let telemetryPending = false;
+        let telemetryRevision = 0;
+        let activeLiveSession = null;
+        let sessionGeneration = 0;
+        let sessionBusy = false;
+        let sessionPaused = false;
+
+        const byId = id => document.getElementById(id);
+        const display = value => value == null || value === '' ? 'Missing (not_in_source)' : String(value);
+        const displayMath = value => value == null ? 'Missing (not_evaluated)' : String(value);
+        const setText = (id, value) => { byId(id).textContent = display(value); };
+
+        function resetLiveView() {
+            ++sessionGeneration;
+            ++inventoryRevision;
+            ++fingerprintRevision;
+            ++telemetryRevision;
+            ++pureLiveRevision;
+            currentIp = inventoryWindowEnd = inventorySource = inventoryMinutes = null;
+            inventoryHosts = [];
+            liveFlowSampleMode = false;
+            telemetryPending = false;
+            resetIncidentEvidence();
+            ['pure-live-table', 'analysis-host-list',
+             'chat-host-list', 'precrypt-host-list', 'host-top-activity', 'host-flow-select',
+             'host-telemetry-values', 'host-derived-values', 'host-ai-assessment',
+             'host-hunt-values', 'host-fm-health', 'chat-messages'].forEach(id => byId(id).replaceChildren());
+            ['pure-live-count', 'pure-live-sources',
+             'pure-live-destinations'].forEach(id => setText(id, '0'));
+            ['pure-live-latest', 'host-window-summary',
+             'host-selected-window'].forEach(id => setText(id, '—'));
+            document.querySelectorAll('[id^="ana-"]').forEach(el => {
+                if (el.classList.contains('eta-value')) el.textContent = 'Unavailable';
+            });
+            byId('analysis-content').classList.add('hidden');
+            byId('analysis-empty').classList.remove('hidden');
+            byId('ana-proof-text').classList.add('hidden');
+            setText('analysis-ip', 'Unavailable');
+            setText('analysis-status-badge', 'Not evaluated');
+            byId('precrypt-studio').classList.add('hidden');
+            byId('precrypt-empty-state').classList.remove('hidden');
+            clearLiveHealth();
+            setText('status-indicator', 'No active live results.');
+            setText('pure-live-status', 'Historical records are excluded from this view.');
+        }
+
+        async function sessionRequest(id, action) {
+            const response = await fetch(`/api/local/live-sessions/${encodeURIComponent(id)}/${action}`, {
+                method: 'POST', credentials: 'omit', cache: 'no-store',
+                headers: {'X-ETA-Session-Request': '1', 'Content-Type': 'application/json'},
+                body: '{}',
+            });
+            const body = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(body.detail || `Session request failed (${response.status}).`);
+            return body;
+        }
+
+        async function startLiveSession() {
+            if (sessionBusy) return;
+            sessionBusy = true;
+            sessionPaused = true;
+            resetLiveView();
+            const generation = sessionGeneration;
+            try {
+                if (activeLiveSession) await sessionRequest(activeLiveSession.session_id, 'stop');
+                activeLiveSession = null;
+                const session = await sessionRequest(crypto.randomUUID(), 'start');
+                if (generation !== sessionGeneration) return;
+                activeLiveSession = session;
+                sessionPaused = false;
+                setText('session-details', `Session: ${session.session_id} · Started: ${session.started_at} · Source: ${session.scope.source_cidr} → ${session.scope.destination_ip}:${session.scope.destination_port} · Live records: ${session.record_count}`);
+                setText('session-message', session.warning);
+                await Promise.all([loadInventory(), loadPureLive()]);
+            } catch (error) {
+                if (generation === sessionGeneration) setText('session-message', `Session could not start: ${error.message}`);
+            } finally { sessionBusy = false; }
+        }
+
+        async function disconnectLiveSession() {
+            if (sessionBusy) return;
+            sessionBusy = true;
+            sessionPaused = true;
+            const session = activeLiveSession;
+            resetLiveView();
+            const generation = sessionGeneration;
+            try {
+                if (session) await sessionRequest(session.session_id, 'stop');
+                if (generation === sessionGeneration) {
+                    activeLiveSession = null;
+                    sessionPaused = true;
+                    setText('session-details', 'No active live session.');
+                    setText('session-message', 'Previous session disconnected. Historical records are preserved.');
+                }
+            } catch (error) {
+                if (generation === sessionGeneration) setText('session-message', `Unable to disconnect session: ${error.message}`);
+            } finally { sessionBusy = false; }
+        }
+
+        function clearCurrentLiveView() {
+            if (sessionBusy) return;
+            resetLiveView();
+            sessionPaused = true;
+            setText('session-message', 'Current view cleared and polling paused. Stored records were not deleted.');
+        }
+
+        async function restoreLiveSession() {
+            const generation = sessionGeneration;
+            try {
+                const response = await fetch('/api/local/active-live-session', {
+                    credentials: 'omit', cache: 'no-store', headers: {'X-ETA-Session-Request': '1'},
+                });
+                if (!response.ok) throw new Error('Session status unavailable.');
+                const session = await response.json();
+                if (generation !== sessionGeneration || !session || session.state !== 'active') return;
+                activeLiveSession = session;
+                sessionPaused = false;
+                setText('session-details', `Session: ${session.session_id} · Started: ${session.started_at} · Source: ${session.scope.source_cidr} → ${session.scope.destination_ip}:${session.scope.destination_port} · Live records: ${session.record_count}`);
+                setText('session-message', session.warning);
+                await Promise.all([loadInventory(), loadPureLive()]);
+            } catch (error) {
+                if (generation === sessionGeneration) setText('session-message', `Unable to restore session: ${error.message}`);
+            }
+        }
+
+        function switchMainTab(tabId) {
+            document.querySelectorAll('.main-tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.nav-btn').forEach(el => {
+                el.classList.remove('active');
+                el.classList.add('text-gray-400');
+            });
+            byId('tab-' + tabId).classList.remove('hidden');
+            byId('nav-' + tabId).classList.add('active');
+            byId('nav-' + tabId).classList.remove('text-gray-400');
+        }
+
+        function switchDashSubTab(subId) {
+            document.querySelectorAll('.dash-sub-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.sub-tab').forEach(el => {
+                el.classList.remove('active');
+                el.classList.add('text-gray-500');
+            });
+            byId('dash-view-' + subId).classList.remove('hidden');
+            byId('sub-' + subId).classList.add('active');
+            byId('sub-' + subId).classList.remove('text-gray-500');
+        }
+
+        async function apiFetch(url, options = {}) {
+            const localRead = (url.startsWith('/api/local/flows?') || url.startsWith('/api/local/hosts/') ||
+                url.startsWith('/api/local/pure-live?') || url.startsWith('/api/local/fingerprint-analysis?')) &&
+                (!options.method || options.method === 'GET');
+            if (!localRead && readOnlyMode) {
+                throw new Error('Read-only mode refuses write actions.');
+            }
+            const headers = new Headers(options.headers || {});
+            if (!localRead) {
+                const token = byId('dashboard-action-token').value;
+                if (!token) throw new Error('Enter the dashboard API bearer for authorized actions.');
+                headers.set('Authorization', `Bearer ${token}`);
+                headers.set('Content-Type', 'application/json');
+            }
+            let response;
+            try {
+                response = await fetch(url, {
+                    ...options,
+                    headers,
+                    credentials: 'omit',
+                });
+            } catch {
+                throw new Error('Dashboard API request could not be completed.');
+            }
+            if (!response.ok) {
+                const body = await response.json().catch(() => null);
+                const message = typeof body?.detail === 'string' ? body.detail :
+                    response.status === 403 ? 'Open this read-only dashboard on localhost.' :
+                    response.status === 413 ? 'Analysis limit exceeded; no partial verdict.' :
+                    response.status === 503 ? 'Service unavailable; check server configuration and logs.' :
+                    `Request failed (${response.status}).`;
+                const failure = new Error(message);
+                failure.status = response.status;
+                throw failure;
+            }
+            return response.json();
+        }
+
+        function showLiveHealth(data, minutes) {
+            const poller = data.poller_health;
+            const label = byId('poller-status');
+            label.classList.remove('text-gray-400', 'text-red-400', 'text-green-400');
+            label.classList.add(poller.status === 'reachable' ? 'text-green-400' :
+                ['error', 'stale'].includes(poller.status) ? 'text-red-400' : 'text-gray-400');
+            const lastAttempt = poller.status === 'stale' && poller.last_poll_succeeded === false
+                ? ' (last attempt failed)' : '';
+            label.textContent = `Collector poll: ${poller.status.toUpperCase()}${lastAttempt}${poller.failure_code ? ' · ' + poller.failure_code : ''}`;
+            setText('processor-status', `Processor: ${poller.processor?.status || 'unknown'}`);
+            label.title = `${poller.message || 'Missing poll details (not_collected).'} Checked: ${poller.checked_at || 'Missing (not_collected)'}; last success: ${poller.last_success_at || 'Missing (not_collected)'}`;
+            const receipt = Object.prototype.hasOwnProperty.call(data, 'live_last_received_at')
+                ? data.live_last_received_at : data.last_received_at;
+            const reference = Date.parse(data.end || data.as_of);
+            const received = Date.parse(receipt);
+            const age = reference - received;
+            const freshness = !Number.isFinite(age) ? '' : age < 0 ? ' (clock mismatch)' :
+                age > minutes * 60000 ? ` (older than ${minutes} min)` : ` (within ${minutes} min)`;
+            setText('record-freshness-status', `Last live receipt: ${receipt || 'Missing (not_in_source)'}${freshness}`);
+        }
+
+        function clearLiveHealth() {
+            const label = byId('poller-status');
+            label.classList.remove('text-red-400', 'text-green-400');
+            label.classList.add('text-gray-400');
+            label.textContent = 'Collector poll: unknown';
+            label.title = '';
+            setText('processor-status', 'Processor: unknown');
+            setText('record-freshness-status', 'Last live receipt: unknown');
+        }
+
+        function addCell(row, value) {
+            const cell = document.createElement('td');
+            cell.className = 'px-4 py-3 text-xs';
+            cell.textContent = display(value);
+            row.appendChild(cell);
+        }
+
+        function renderFingerprintAnalysis(data) {
+            const table = byId('fingerprint-table');
+            table.replaceChildren();
+            setText('fingerprint-count', `${data.eligible_count} eligible of ${data.total_count} stored flows in the selected window · ${data.excluded_count} NOT EVALUATED`);
+            const evaluated = data.findings.filter(item => item.status === 'EVALUATED').length;
+            const flagged = data.findings.filter(item => Object.values(item.indicators).some(value => value === true)).length;
+            setText('fingerprint-findings', `${data.findings.length} session results · ${evaluated} evaluated · ${flagged} with indicators${data.flow_records_truncated ? ' · showing first page; narrow the window for more rows' : ''}`);
+            if (!data.eligible_count) {
+                const row = document.createElement('tr');
+                const cell = document.createElement('td');
+                cell.colSpan = 6;
+                cell.className = 'p-8 text-center text-gray-500';
+                cell.textContent = 'No eligible flows';
+                row.appendChild(cell);
+                table.appendChild(row);
+            }
+            const findings = new Map(data.findings.map(item => [item.evidence_id, item]));
+            data.flow_records.forEach(flow => {
+                const row = document.createElement('tr');
+                addCell(row, flow.src_ip);
+                addCell(row, `${flow.dst_ip}:${flow.dst_port}`);
+                addCell(row, flow.protocol);
+                addCell(row, `JA3: ${display(flow.ja3_hash)} · JA3S: ${display(flow.ja3s_hash)} · TCP RTT: ${display(flow.tcp_rtt_ms)}`);
+                addCell(row, flow.ended_at);
+                const finding = findings.get(flow.flow_id);
+                const indicators = finding ? Object.keys(finding.indicators).filter(key => finding.indicators[key] === true) : [];
+                addCell(row, finding
+                    ? `${displayMath(finding.status)} / ${displayMath(finding.severity)}${indicators.length ? ' · ' + indicators.map(name => name === 'new_destination_asn' ? 'routing anomaly' : name).join(', ') : ''}`
+                    : 'No individual session result');
+                table.appendChild(row);
+            });
+        }
+
+        function setFingerprintMode(enabled) {
+            fingerprintMode = enabled;
+            ++inventoryRevision;
+            ++fingerprintRevision;
+            byId('general-flow-heading').style.display = enabled ? 'none' : '';
+            byId('general-flow-table').style.display = enabled ? 'none' : '';
+            byId('fingerprint-panel').hidden = !enabled;
+            loadInventory();
+        }
+
+        async function loadFingerprintAnalysis() {
+            if (!activeLiveSession || sessionPaused) return;
+            const revision = ++fingerprintRevision;
+            const window = byId('analysis-window').value;
+            byId('fingerprint-table').replaceChildren();
+            setText('fingerprint-findings', '');
+            if (!window) {
+                setText('fingerprint-count', 'Select a bounded time window; unbounded samples are NOT EVALUATED.');
+                return;
+            }
+            setText('fingerprint-count', 'Loading fingerprint analysis...');
+            try {
+                const data = await apiFetch(`/api/local/fingerprint-analysis?window_minutes=${encodeURIComponent(window)}&limit=200&live_session_id=${encodeURIComponent(activeLiveSession.session_id)}`);
+                if (fingerprintMode && revision === fingerprintRevision && data.session_id === activeLiveSession?.session_id) renderFingerprintAnalysis(data);
+            } catch (error) {
+                if (fingerprintMode && revision === fingerprintRevision) {
+                    setText('fingerprint-count', `${error.message} No partial analysis.`);
+                }
+            }
+        }
+
+        function renderInventory(hosts, summary = null, flowRecords = [], flowRecordsTruncated = false, notEvaluated = false) {
+            const table = byId('inventory-table');
+            const lists = ['analysis-host-list', 'chat-host-list', 'precrypt-host-list'].map(byId);
+            table?.replaceChildren();
+            lists.forEach(list => list.replaceChildren());
+            if (table && !flowRecords.length) {
+                const row = document.createElement('tr');
+                const cell = document.createElement('td');
+                cell.colSpan = 8;
+                cell.className = 'p-8 text-center text-gray-500';
+                cell.textContent = notEvaluated ? 'No stored live metadata yet.' : 'No stored flow records in this window.';
+                row.appendChild(cell);
+                table.appendChild(row);
+            }
+            if (table) flowRecords.forEach(flow => {
+                const host = hosts.find(item => item.ip === flow.src_ip);
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-[#1a2235] border-b border-gray-800 cursor-pointer';
+                addCell(row, notEvaluated ? 'NOT EVALUATED · stored sample' :
+                    host ? `${displayMath(host.detection_status)} / ${displayMath(host.severity)}` : 'Missing (not_evaluated)');
+                const sourceCell = document.createElement('td');
+                sourceCell.className = 'px-4 py-3 text-xs';
+                const sourceBadge = document.createElement('span');
+                const isSimulated = flow.source_kind === 'demo' || flow.is_simulated === true;
+                const isTest = flow.source_kind === 'test' || flow.data_source === 'test';
+                const isLive = flow.source_kind === 'live' && !isSimulated && !isTest;
+                sourceBadge.className = isSimulated
+                    ? 'px-2 py-1 rounded border border-amber-700 text-amber-300 font-bold'
+                    : 'px-2 py-1 rounded border border-emerald-700 text-emerald-300 font-bold';
+                sourceBadge.textContent = isTest ? 'TEST' : isSimulated ? 'SIMULATED' : isLive ? 'LIVE' : 'SOURCE UNAVAILABLE';
+                sourceCell.appendChild(sourceBadge);
+                row.appendChild(sourceCell);
+                addCell(row, flow.src_ip);
+                addCell(row, flow.dst_ip == null ? null : `${flow.dst_ip}:${flow.dst_port}`);
+                const appId = flow.fields?.application_id?.value;
+                const protocol = [flow.application, flow.protocol].filter(Boolean).join(' / ') +
+                    (appId != null ? ` · application ID: ${appId}` : '');
+                addCell(row, flow.tls_version && flow.tls_version !== flow.protocol
+                    ? `${protocol} · ${flow.tls_version}` : protocol);
+                const evidence = (name, value) => {
+                    const field = flow.fields?.[name] || {value, reason_code: 'not_evaluated'};
+                    const source = field.provenance?.source;
+                    return `${evidenceText({...field, stored_value: null})}${field.value != null && source ? ` (${source})` : ''}${storedEvidenceText(field)}`;
+                };
+                addCell(row, `JA3: ${evidence('ja3', flow.ja3_hash)} · JA3S: ${evidence('ja3s', flow.ja3s_hash)} · TCP RTT: ${evidence('tcp_rtt_ms', flow.tcp_rtt_ms)}`);
+                addCell(row, flow.ended_at);
+                const cell = document.createElement('td');
+                if (notEvaluated) {
+                    cell.textContent = 'No analysis action';
+                } else {
+                    const inspect = document.createElement('button');
+                    inspect.className = 'text-xs bg-gray-800 px-3 py-1 rounded text-white';
+                    inspect.textContent = 'Inspect';
+                    inspect.addEventListener('click', () => viewHostDetails(flow.src_ip));
+                    cell.appendChild(inspect);
+                    const decryptTarget = host?.decrypt_flows?.find(item => item.flow_id === flow.flow_id);
+                    if (decryptTarget && !readOnlyMode) {
+                        const decrypt = document.createElement('button');
+                        decrypt.className = 'text-xs bg-emerald-800 px-3 py-1 rounded text-white ml-2';
+                        decrypt.textContent = 'Decrypt';
+                        const summary = document.createElement('div');
+                        summary.className = 'text-xs whitespace-pre-wrap max-w-md mt-2';
+                        decrypt.addEventListener('click', event => {
+                            event.stopPropagation();
+                            decryptFlow({...host, ...decryptTarget}, decrypt, summary);
+                        });
+                        cell.append(decrypt, summary);
+                    }
+                }
+                row.appendChild(cell);
+                table.appendChild(row);
+            });
+            hosts.forEach(host => {
+                lists.forEach(list => {
+                    const button = document.createElement('button');
+                    button.className = 'host-item w-full flex justify-between p-3 rounded-lg hover:bg-[#1a2235] text-left border-b border-gray-800';
+                    button.dataset.ip = host.ip;
+                    const name = document.createElement('span');
+                    name.textContent = host.label || host.ip;
+                    const status = document.createElement('span');
+                    status.textContent = ['NOT_EVALUATED', 'NOT EVALUATED'].includes(host.detection_status)
+                        ? 'NOT EVALUATED' : host.detection_status === 'ABSTAIN_INSUFFICIENT_DATA'
+                        ? 'ABSTAIN' : displayMath(host.severity);
+                    button.append(name, status);
+                    button.addEventListener('click', () => selectHostGlobal(host.ip));
+                    list.appendChild(button);
+                });
+            });
+            if (table && flowRecordsTruncated) {
+                const row = document.createElement('tr');
+                const cell = document.createElement('td');
+                cell.colSpan = 8;
+                cell.className = 'p-3 text-center text-gray-500';
+                cell.textContent = notEvaluated
+                    ? `Showing the latest ${flowRecords.length} records; older records omitted.`
+                    : `Showing the latest ${flowRecords.length} records; narrow the time window to see earlier flows.`;
+                row.appendChild(cell);
+                table.appendChild(row);
+            }
+
+        }
+
+        async function decryptFlow(host, button, summary) {
+                button.disabled = true;
+                button.textContent = 'requesting';
+                summary.textContent = '';
+                const query = new URLSearchParams({
+                    source_kind: inventorySource, time_window_minutes: inventoryMinutes,
+                    as_of: inventoryWindowEnd,
+                });
+                let finished = false;
+                let pollingError = null;
+                const statusUrl = `/api/flows/${encodeURIComponent(host.flow_id)}/decrypt/status`;
+                const poll = async () => {
+                    while (!finished) {
+                        await new Promise(resolve => setTimeout(resolve, 750));
+                        if (finished) break;
+                        try {
+                            const state = await apiFetch(statusUrl);
+                            if (!finished && state.status !== 'idle') button.textContent = state.status;
+                        } catch (error) {
+                            pollingError = error.message;
+                            break;
+                        }
+                    }
+                };
+                const polling = poll();
+                try {
+                    const data = await apiFetch(`/api/flows/${encodeURIComponent(host.flow_id)}/decrypt?${query}`, {
+                        method: 'POST',
+                    });
+                    button.textContent = 'done';
+                    summary.textContent = [
+                        `${data.simulation ? 'MOCK — synthetic evidence' : 'LIVE — attribution unverified'}`,
+                        `${data.verdict} / ${data.severity}`,
+                        ...(data.evidence_quotes || []),
+                        data.reasoning,
+                        `Capture: ${data.capture_id}`,
+                    ].join('\n');
+                    const stats = data.tunnel_stats;
+                    if (stats) {
+                        const badge = document.createElement('div');
+                        badge.className = 'text-xs border rounded p-1 mt-2 text-amber-300';
+                        badge.textContent = `${data.simulation ? 'MOCK' : 'LIVE'} precryption stats before cleanup: ` +
+                            `TX ${stats.txPackets} packets / ${stats.txBytes} bytes · ` +
+                            `RX ${stats.rxPackets} packets / ${stats.rxBytes} bytes · ` +
+                            `Drops ${stats.txDropped + stats.rxDropped} · Errors ${stats.txErrors + stats.rxErrors}`;
+                        summary.appendChild(badge);
+                    }
+                    const discuss = document.createElement('button');
+                    discuss.className = 'text-xs text-blue-400 mt-2';
+                    discuss.textContent = 'Discuss capture';
+                    discuss.addEventListener('click', async () => {
+                        if (chatPending) return;
+                        chatPending = true;
+                        discuss.disabled = true;
+                        resetIncidentEvidence();
+                        currentIp = host.ip;
+                        demoChatContext = {
+                            capture_id: data.capture_id, selected_ip: host.ip,
+                            source_kind: query.get('source_kind'),
+                        };
+                        setText('chat-context-label', `${host.ip} · Capture ${data.capture_id}`);
+                        switchMainTab('chat');
+                        const message = appendChat('Analyzing vaulted capture context...');
+                        try {
+                            const result = await apiFetch('/api/chat', {
+                                method: 'POST',
+                                body: JSON.stringify({
+                                    message: 'Explain this capture', selected_ip: host.ip,
+                                    source_kind: query.get('source_kind'), use_llm: true,
+                                    capture_id: data.capture_id,
+                                }),
+                            });
+                            message.textContent = result.reply;
+                        } catch (error) {
+                            message.textContent = `Capture analysis failed: ${error.message}`;
+                        } finally {
+                            discuss.disabled = false;
+                            chatPending = false;
+                        }
+                    });
+                    summary.appendChild(discuss);
+                } catch (error) {
+                    button.textContent = 'failed';
+                    summary.textContent = error.message;
+                } finally {
+                    finished = true;
+                    await polling;
+                    if (pollingError) summary.append(`\nProgress polling failed: ${pollingError}`);
+                    button.disabled = false;
+                }
+        }
+
+        async function loadInventory(refresh = false) {
+            if (!activeLiveSession || sessionPaused) return;
+            if (fingerprintMode) {
+                await loadFingerprintAnalysis();
+                return;
+            }
+            const revision = ++inventoryRevision;
+            if (!refresh) resetIncidentEvidence();
+            setText('status-indicator', 'Loading stored live metadata...');
+            setText('api-auth-status', 'Metadata API: connecting');
+            try {
+                const window = byId('analysis-window').value;
+                let capReason = '';
+                let data;
+                try {
+                    data = await apiFetch(`/api/local/flows?limit=200&live_session_id=${encodeURIComponent(activeLiveSession.session_id)}${window ? '&window_minutes=' + window : ''}`);
+                } catch (error) {
+                    if (error.status !== 413) throw error;
+                    const message = `${error.message} No partial window results returned. Narrow the time window or explicitly select the unwindowed sample.`;
+                    inventoryHosts = [];
+                    inventoryWindowEnd = null;
+                    inventorySource = 'live';
+                    inventoryMinutes = window ? Number(window) : null;
+                    liveFlowSampleMode = false;
+                    renderInventory([], null, [], false, false);
+                    showHostWindowSummary({});
+                    clearLiveHealth();
+                    setText('panel-reason', message);
+                    setText('precrypt-lock-reason', message);
+                    setText('status-indicator', `Selected window not evaluated · ${message}`);
+                    byId('precrypt-action-area').querySelector('button').disabled = true;
+                    byId('chat-input').disabled = true;
+                    byId('chat-send').disabled = true;
+                    byId('chat-input').placeholder = 'Selected window unavailable; narrow the time window.';
+                    return;
+                }
+                if (revision !== inventoryRevision || data.session_id !== activeLiveSession?.session_id) return;
+                readOnlyMode = data.read_only !== false;
+                livePrecryptionMode = data.precryption_mode !== 'simulated';
+                setText('precrypt-mode-description', livePrecryptionMode
+                    ? 'FM transport and experimental capture. PID attribution is unverified.'
+                    : 'Simulated prototype payload for 172.20.0.3. PID attribution is unverified.');
+                setText('precrypt-token-label', livePrecryptionMode
+                    ? 'Dedicated live authorization token' : 'Demo authorization token');
+                byId('dashboard-action-token').hidden = readOnlyMode;
+                if (readOnlyMode) byId('dashboard-action-token').value = '';
+                setText('api-auth-status', `Metadata API: connected · ${readOnlyMode ? 'read-only' : 'actions require authorization'}`);
+                showLiveHealth(data, window ? Number(window) : 15);
+                inventoryHosts = data.hosts || [];
+                inventoryWindowEnd = data.end || data.as_of;
+                inventorySource = 'live';
+                inventoryMinutes = window ? Number(window) : null;
+                liveFlowSampleMode = !window || Boolean(capReason) || !data.start || !data.end;
+                if (window && !capReason && liveFlowSampleMode) {
+                    capReason = 'API returned an unbounded sample; an owner-approved API update is required for bounded analysis.';
+                }
+                renderInventory(inventoryHosts, data.summary || {stored_records: data.stored_live_records}, data.flow_records,
+                    data.flow_records_truncated, liveFlowSampleMode);
+                showHostWindowSummary(data);
+                setText('panel-reason', capReason || (inventoryHosts.length
+                    ? readOnlyMode ? 'Targets are viewable; read-only mode refuses actions.' : 'Select a target.'
+                    : 'No target with analyzed flows in this window'));
+                setText('precrypt-lock-reason', capReason || (readOnlyMode
+                    ? 'Read-only mode refuses write actions.' : 'A matching Stage 1 report and per-run confirmation are required.'));
+                byId('precrypt-action-area').querySelector('button').disabled = readOnlyMode || liveFlowSampleMode;
+                byId('ebpf-auth-key').disabled = readOnlyMode;
+                byId('chat-input').disabled = readOnlyMode || liveFlowSampleMode;
+                byId('chat-send').disabled = readOnlyMode || liveFlowSampleMode;
+                byId('chat-input').placeholder = readOnlyMode
+                    ? 'Read-only mode: targets are viewable, queries refused.' : 'Query the selected bounded window...';
+                const degraded = ['error', 'stale', 'unknown'].includes(data.poller_health.status);
+                setText('session-details', `Session: ${data.session_id} · Started: ${data.started_at} · Source: ${data.source_scope.source_cidr} → ${data.source_scope.destination_ip}:${data.source_scope.destination_port} · Live records: ${data.record_count}`);
+                setText('session-message', data.warning);
+                setText('status-indicator',
+                    `${degraded ? 'Collection status unknown · ' : ''}showing ${data.flow_records_shown} session records · replay protection unverified · NOT EVALUATED${data.flow_records_truncated ? ' · sample truncated' : ''}`);
+            } catch (error) {
+                if (revision !== inventoryRevision) return;
+                setText('api-auth-status', 'Metadata API: unavailable');
+                clearLiveHealth();
+                setText('status-indicator', `${error.message}${liveFlowSampleMode ? ' Previously displayed rows retained; refresh failed.' : ''}`);
+            }
+        }
+
+        let pureLiveRevision = 0;
+        async function loadPureLive() {
+            if (!activeLiveSession || sessionPaused) return;
+            const revision = ++pureLiveRevision;
+            const table = byId('pure-live-table');
+            const clearSummary = () => ['pure-live-count', 'pure-live-sources', 'pure-live-destinations', 'pure-live-latest']
+                .forEach(id => setText(id, '—'));
+            try {
+                const data = await apiFetch(`/api/local/pure-live?limit=100&live_session_id=${encodeURIComponent(activeLiveSession.session_id)}`);
+                if (revision !== pureLiveRevision || data.session_id !== activeLiveSession?.session_id) return;
+                table.replaceChildren();
+                if (data.status !== 'unverified') {
+                    clearSummary();
+                    setText('pure-live-status', 'Session projection unavailable.');
+                    return;
+                }
+                setText('pure-live-status', `${data.flows.length} session records shown${data.truncated ? ' · sample truncated' : ''}. Replay protection, clock accuracy and NAT are unverified.`);
+                setText('pure-live-count', data.flows.length);
+                setText('pure-live-sources', new Set(data.flows.map(flow => flow.src_ip).filter(Boolean)).size);
+                setText('pure-live-destinations', new Set(data.flows.map(flow => flow.dst_ip).filter(Boolean)).size);
+                setText('pure-live-latest', data.flows[0]?.ended_at || 'No stored rows');
+                if (!data.flows.length) {
+                    const row = document.createElement('tr');
+                    const cell = document.createElement('td');
+                    cell.colSpan = 8;
+                    cell.className = 'p-6 text-center text-gray-500';
+                    cell.textContent = 'No stored encrypted AMX metadata yet. Check collector and processor status.';
+                    row.appendChild(cell);
+                    table.appendChild(row);
+                }
+                data.flows.forEach(flow => {
+                    const row = document.createElement('tr');
+                    addCell(row, flow.ended_at);
+                    addCell(row, `${display(flow.src_ip)}:${display(flow.src_port)}`);
+                    addCell(row, `${display(flow.dst_ip)}:${display(flow.dst_port)}`);
+                    addCell(row, `${display(flow.protocol)} / ${display(flow.tls_version)}`);
+                    addCell(row, `${display(flow.tx_bytes)} / ${display(flow.rx_bytes)}`);
+                    addCell(row, `${display(flow.duration_seconds)} s / ${display(flow.tx_rate)} B/s · peers ${display(flow.peer_count)}`);
+                    addCell(row, `std dev ${display(flow.timing_std_dev)} · mean ${display(flow.interval_mean)} · samples ${display(flow.interval_samples)}`);
+                    addCell(row, 'Not evaluated; historical baselines are separate.');
+                    table.appendChild(row);
+                });
+            } catch (error) {
+                if (revision !== pureLiveRevision) return;
+                table.replaceChildren();
+                clearSummary();
+                setText('pure-live-status', `Projection unavailable: ${error.message}`);
+            }
+        }
+
+        setInterval(() => {
+            if (!document.hidden) loadPureLive();
+            if (!document.hidden && !chatPending && !precryptPending && !telemetryPending &&
+                !captureId && !stageOneReportId && !demoChatContext) loadInventory(true);
+        }, 30000);
+
+        function viewHostDetails(ip) {
+            switchMainTab('dashboard');
+            switchDashSubTab('host-analysis');
+            selectHostGlobal(ip);
+        }
+
+        function indicator(value) {
+            return value === true ? 'Flagged' : value === false ? 'Not flagged' : 'Missing (not_evaluated)';
+        }
+
+        function showHostWindowSummary(data) {
+            const start = data.start || 'no start; latest rows are a sample';
+            const end = data.end || data.as_of;
+            const count = data.summary?.stored_records ?? data.stored_live_records;
+            setText('host-window-summary', `Window: ${start} → ${display(end)} · Stored records: ${display(count)} · Last received: ${display(data.live_last_received_at ?? data.last_received_at)} · ${byId('poller-status').textContent} · ${byId('processor-status').textContent}`);
+            const list = byId('host-top-activity');
+            list.replaceChildren();
+            const activity = host => host.session_ended_at || data.flow_records.find(
+                flow => flow.src_ip === host.ip || flow.dst_ip === host.ip)?.ended_at;
+            [...inventoryHosts].sort((a, b) => (Date.parse(activity(b)) || 0) - (Date.parse(activity(a)) || 0))
+                .slice(0, 10).forEach(host => {
+                    const button = document.createElement('button');
+                    button.className = 'block text-left text-blue-300';
+                    button.textContent = `${host.label || host.ip} · latest activity: ${display(activity(host))}`;
+                    button.addEventListener('click', () => selectHostGlobal(host.ip));
+                    list.appendChild(button);
+                });
+            if (!inventoryHosts.length) list.textContent = 'No stored hosts in this window (not_in_source).';
+        }
+
+        function evidenceText(field) {
+            if (field?.reason_code === 'not_applicable') return 'Not applicable (non-TCP)';
+            if (field?.value == null) return `Missing (${field?.reason_code || 'not_in_source'})`;
+            const unit = field.unit ? ' ' + field.unit : '';
+            const value = typeof field.value === 'object' ? JSON.stringify(field.value) : String(field.value);
+            return value + unit + storedEvidenceText(field);
+        }
+
+        function storedEvidenceText(field) {
+            return field?.stored_value == null ? '' :
+                ` · stored: ${field.stored_value}${field.unit ? ' ' + field.unit : ''} (stored_metadata)`;
+        }
+
+        function renderHostTelemetry(data) {
+            const windowLabel = `${data.window.start || 'SAMPLE; no window start'} → ${data.window.end}`;
+            setText('host-selected-window', `${data.source_kind === 'test' ? 'TEST · ' : data.source_kind === 'demo' ? 'SIMULATED · ' : ''}Selected stored window: ${windowLabel} · metadata only; NOT EVALUATED`);
+            const selector = byId('host-flow-select');
+            selector.replaceChildren();
+            (data.flow_inventory || []).forEach(flow => {
+                const option = document.createElement('option');
+                option.value = flow.flow_id;
+                option.textContent = `${flow.flow_id} · ${flow.ended_at} · stored fields: ${flow.available_fields.join(', ')}`;
+                option.selected = flow.flow_id === data.selected_flow_id;
+                selector.appendChild(option);
+            });
+            const values = byId('host-telemetry-values');
+            values.replaceChildren();
+            Object.entries(data.fields).forEach(([name, field]) => {
+                const row = document.createElement('div');
+                const provenance = field.provenance;
+                const source = provenance ? ` · ${provenance.source}${provenance.enrichment_source ? ', ' + provenance.enrichment_source : ''}${provenance.endpoint ? ', ' + provenance.endpoint : ''}${provenance.fetched_at ? ', fetched ' + provenance.fetched_at : ''}${provenance.config_profile ? ', profile ' + provenance.config_profile : ''}` : '';
+                row.textContent = `${name}: ${evidenceText({...field, stored_value: null})}${source}${storedEvidenceText(field)}`;
+                values.appendChild(row);
+            });
+            const derived = byId('host-derived-values');
+            derived.replaceChildren();
+            Object.entries(data.derived).forEach(([name, field]) => {
+                const row = document.createElement('div');
+                row.textContent = `${name}: ${evidenceText(field)} · formula: ${field.formula} · input count: ${field.input_count} · ${windowLabel}`;
+                derived.appendChild(row);
+            });
+            const assessment = data.ai_assessment;
+            setText('host-ai-assessment', assessment ?
+                `AI service indication: ${evidenceText(assessment.ai_service)} · Service approval: ${assessment.service_approval ? evidenceText(assessment.service_approval) : 'unavailable'} · Investigation: ${assessment.investigation?.value === 'needs_investigation' ? 'Needs investigation' : `NOT EVALUATED (${assessment.investigation?.reason_code || 'unavailable'})`} · Confirmed malicious: ${assessment.confirmed_malicious ? evidenceText(assessment.confirmed_malicious) : 'unavailable'}. ${assessment.ai_service.provenance ? `Source: ${assessment.ai_service.provenance.source}; evidence: ${assessment.ai_service.provenance.evidence_ids.join(', ')}; observed: ${assessment.ai_service.provenance.observation_window.start} → ${assessment.ai_service.provenance.observation_window.end}; mapping: ${assessment.ai_service.provenance.mapping_version}. ` : ''}${assessment.investigation?.measurement ? `Upload comparison: ${JSON.stringify(assessment.investigation.measurement)}. ` : ''}${assessment.limitations}` :
+                'AI service and malicious AI assessment: unavailable until the API is updated.');
+            const huntValues = byId('host-hunt-values');
+            huntValues.replaceChildren();
+            Object.entries(data.hunt_fields || {}).forEach(([name, field]) => {
+                const row = document.createElement('div');
+                const coverage = field.coverage;
+                row.textContent = `${name}: ${evidenceText(field)} · formula: ${field.formula} · input count: ${field.input_count} · coverage: ${coverage.available_records ?? 'unavailable'}/${coverage.total_records ?? 'unavailable'} · gaps: ${JSON.stringify(coverage.reason_counts)} · ${windowLabel}`;
+                huntValues.appendChild(row);
+            });
+            const fmStatus = data.fm_data_reason === 'not_configured' ? 'FM read not configured · ' : '';
+            setText('host-fm-health', fmStatus + (Object.entries(data.fm_health).map(([name, state]) =>
+                `${name}: ${state.status}${state.error_class ? ' (' + state.error_class + ')' : ''}`).join(' · ') ||
+                'FM GET check not performed (not_collected).') + (data.fm_data_reason ? ` · FM data: ${data.fm_data_reason}` : ''));
+            const slots = {
+                'ana-session-start': 'session_start', 'ana-session-end': 'session_end',
+                'ana-dns': 'dns_name', 'ana-tls': 'tls_version', 'ana-cipher': 'cipher',
+                'ana-ja3': 'ja3', 'ana-ja3s': 'ja3s', 'ana-rtt': 'tcp_rtt_ms',
+                'ana-tx': 'tx_bytes', 'ana-rx': 'rx_bytes', 'ana-flags': 'flags',
+            };
+            Object.entries(slots).forEach(([id, name]) => setText(id, evidenceText(data.fields[name])));
+        }
+
+        async function selectHostGlobal(ip, refresh = false, flowId = null) {
+            const host = inventoryHosts.find(item => item.ip === ip);
+            if (!host) return;
+            currentIp = ip;
+            if (!refresh) resetIncidentEvidence();
+            document.querySelectorAll('.host-item').forEach(el => {
+                el.classList.toggle('active', el.dataset.ip === ip);
+            });
+            byId('analysis-empty').classList.add('hidden');
+            byId('analysis-content').classList.remove('hidden');
+            setText('analysis-ip', host.ip);
+            setText('ana-provenance', host.source_kind === 'test' ? 'TEST' :
+                host.source_kind === 'demo' ? 'SIMULATED demo' :
+                host.source_kind === 'live' ? 'Live source (declared)' : 'SOURCE UNAVAILABLE');
+            setText('analysis-status-badge', `${displayMath(host.detection_status)} · ${displayMath(host.severity)}`);
+            setText('ana-decision', `${displayMath(host.latest_flow_status)} · ${displayMath(host.latest_flow_severity)} (latest flow)`);
+            setText('ana-conf', host.confidence_score == null ? 'Missing (not_evaluated)' : host.confidence_score.toFixed(2));
+            const indicators = host.indicators || {};
+            setText('ana-behav', indicator(indicators.extreme_behavioral_deviation));
+            setText('ana-ja3-anomaly', indicator(indicators.ja3_anomaly));
+            setText('ana-timing', indicator(indicators.timing_irregularity));
+            setText('ana-asn-anomaly', indicator(indicators.new_destination_asn));
+            setText('ana-dst', host.dst_ip == null ? null : `${host.dst_ip}:${host.dst_port}`);
+            setText('ana-dns', host.dns_query_name);
+            setText('ana-session-start', host.session_started_at);
+            setText('ana-session-end', host.session_ended_at);
+            setText('ana-tls', host.tls_version);
+            setText('ana-cipher', host.cipher);
+            setText('ana-ja3', host.ja3);
+            setText('ana-ja3s', host.ja3s);
+            setText('ana-tx', host.tx == null ? null : host.tx.toLocaleString());
+            setText('ana-rx', host.rx == null ? null : host.rx.toLocaleString());
+            setText('ana-rtt', host.rtt == null ? null : `${host.rtt} ms`);
+            setText('ana-flags', host.flags ?? host.tcp_flags_raw);
+            const proof = byId('ana-proof-text');
+            proof.classList.remove('hidden');
+            const baselineSummary = host.baseline_status
+                ? `Baseline ${host.baseline_status} · ${host.baseline_reason_code || 'no reason'} · ${host.baseline_raw_record_count ?? 'unknown'} scoped records counted · ${host.baseline_protocol || 'unknown protocol'}:${host.baseline_destination_port ?? 'unknown port'} · ${host.baseline_lookback_seconds ?? 'unknown'} seconds.`
+                : '';
+            proof.textContent = ['NOT EVALUATED', 'NOT_EVALUATED'].includes(host.latest_flow_status)
+                ? `NOT EVALUATED; stored metadata remains viewable. No partial verdict. ${baselineSummary}`
+                : host.latest_flow_status === 'ABSTAIN_INSUFFICIENT_DATA'
+                ? `Latest flow not assessed: ${host.abstention_reasons.join('; ') || 'insufficient evidence'}. ${baselineSummary} Records are retained.`
+                : 'Latest-flow indicators are shown above. A flagged indicator is not proof of compromise.';
+            byId('ana-precrypt-btn').classList.remove('hidden');
+            byId('precrypt-empty-state').classList.add('hidden');
+            byId('precrypt-studio').classList.remove('hidden');
+            setText('precrypt-target-display', ip);
+            setText('precrypt-lock-reason', host.locked_reason || 'A matching Stage 1 report and confirmed run are required.');
+            if (!refresh) {
+                byId('precrypt-result').classList.add('hidden');
+                byId('ebpf-auth-key').value = '';
+            }
+            setText('chat-context-label', `Context: ${host.ip}`);
+            const selectedRevision = inventoryRevision;
+            const requestRevision = ++telemetryRevision;
+            telemetryPending = true;
+            setText('host-selected-window', 'Loading exact-target stored telemetry...');
+            byId('host-telemetry-values').replaceChildren();
+            byId('host-hunt-values').replaceChildren();
+            setText('host-ai-assessment', '');
+            byId('host-derived-values').replaceChildren();
+            byId('host-flow-select').replaceChildren();
+            setText('host-fm-health', 'FM GET check pending (not_collected).');
+            try {
+                const data = await apiFetch(`/api/local/hosts/${encodeURIComponent(ip)}?live_session_id=${encodeURIComponent(activeLiveSession?.session_id || '')}&window_minutes=${inventoryMinutes || 15}&sample=${liveFlowSampleMode}&as_of=${encodeURIComponent(inventoryWindowEnd)}${flowId ? '&flow_id=' + encodeURIComponent(flowId) : ''}`);
+                if (currentIp === ip && inventoryRevision === selectedRevision && telemetryRevision === requestRevision) {
+                    renderHostTelemetry(data);
+                }
+            } catch (error) {
+                if (currentIp === ip && telemetryRevision === requestRevision) {
+                    setText('host-selected-window', `${error.message} (not_evaluated); no partial totals.`);
+                    setText('host-fm-health', 'FM field enrichment unavailable (not_collected).');
+                }
+            } finally {
+                if (telemetryRevision === requestRevision) telemetryPending = false;
+            }
+        }
+
+        function selectFleetContext() {
+            currentIp = null;
+            resetIncidentEvidence();
+            document.querySelectorAll('.host-item').forEach(el => el.classList.remove('active'));
+            byId('analysis-content').classList.add('hidden');
+            byId('analysis-empty').classList.remove('hidden');
+            byId('precrypt-studio').classList.add('hidden');
+            byId('precrypt-empty-state').classList.remove('hidden');
+            setText('chat-context-label', 'Fleet SOC: observed hosts in the selected window');
+            byId('chat-input').value = 'Which hosts are affected?';
+            switchMainTab('chat');
+        }
+
+        function appendChat(text, isUser = false) {
+            const node = document.createElement('div');
+            node.className = isUser ? 'self-end bg-gray-800 rounded-xl p-3 text-white whitespace-pre-wrap' :
+                'bg-blue-900/10 border border-blue-800/30 rounded-xl p-4 text-gray-200 whitespace-pre-wrap';
+            node.textContent = text;
+            byId('chat-messages').appendChild(node);
+            byId('chat-messages').scrollTop = byId('chat-messages').scrollHeight;
+            return node;
+        }
+
+        async function submitChat() {
+            const input = byId('chat-input');
+            const message = input.value.trim();
+            if (!message || chatPending) return;
+            if (!inventoryWindowEnd) {
+                appendChat('Load inventory first to establish the source and time window.');
+                return;
+            }
+            appendChat(message, true);
+            const captureContext = demoChatContext;
+            if (!captureContext) resetIncidentEvidence();
+            input.value = '';
+            chatPending = true;
+            const selectedIp = currentIp;
+            const selectedRevision = inventoryRevision;
+            const loading = appendChat('Analyzing...');
+            try {
+                const data = await apiFetch('/api/chat', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        message, selected_ip: currentIp, use_llm: true,
+                        source_kind: inventorySource, time_window_minutes: inventoryMinutes, as_of: inventoryWindowEnd,
+                        ...(captureContext || {}),
+                    }),
+                });
+                loading.textContent = data.reply || 'No explanation was returned.';
+                if (currentIp === selectedIp && inventoryRevision === selectedRevision && data.stage === 1 &&
+                    data.ip === selectedIp) {
+                    stageOneReportId = data.report_id || null;
+                    captureId = null;
+                }
+            } catch (error) {
+                loading.textContent = `Unable to investigate: ${error.message}`;
+            } finally {
+                chatPending = false;
+            }
+        }
+
+        async function runPrecryptionAuth() {
+            if (!currentIp || precryptPending) return;
+            if (readOnlyMode || liveFlowSampleMode) {
+                setText('precrypt-lock-reason', 'Read-only or sample mode refuses Precryption.');
+                return;
+            }
+            const input = byId('ebpf-auth-key');
+            if (!input.value.trim()) {
+                setText('precrypt-lock-reason', 'Authorization token is missing.');
+                return;
+            }
+            const selectedIp = currentIp;
+            const selectedRevision = inventoryRevision;
+            const selectedReportId = stageOneReportId;
+            if (livePrecryptionMode && !selectedReportId) {
+                setText('precrypt-lock-reason', 'Run Stage 1 in this window before live Precryption.');
+                return;
+            }
+            if (livePrecryptionMode && !window.confirm(`Authorize one Precryption run for ${selectedIp}, report ${selectedReportId}, window ending ${inventoryWindowEnd}?`)) return;
+            captureId = null;
+            capturedPid = null;
+            byId('incident-report-action')?.remove();
+            const button = byId('precrypt-action-area').querySelector('button');
+            const result = byId('precrypt-result');
+            const payload = result.querySelector('pre');
+            const isCurrent = () => currentIp === selectedIp && inventoryRevision === selectedRevision &&
+                stageOneReportId === selectedReportId;
+            const showStage = text => {
+                if (!precryptPending || !isCurrent()) return;
+                button.replaceChildren();
+                const spinner = document.createElement('i');
+                spinner.className = 'fa-solid fa-circle-notch fa-spin';
+                button.append(spinner, ' ' + text);
+                button.title = 'Request pending; no backend stage has yet been confirmed.';
+            };
+
+            button.disabled = true;
+            precryptPending = true;
+            result.classList.add('hidden');
+            payload.classList.remove('text-red-400', 'bg-red-900/20', 'border', 'border-red-500/50', 'p-4', 'rounded');
+            showStage('Request pending...');
+
+            try {
+                const data = await apiFetch('/api/precrypt', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        ip_address: selectedIp, auth_token: input.value, report_id: selectedReportId,
+                        source_kind: inventorySource, as_of: inventoryWindowEnd,
+                        time_window_minutes: inventoryMinutes,
+                        confirmation: livePrecryptionMode
+                            ? {confirmed: true, ip_address: selectedIp, report_id: selectedReportId} : null,
+                    }),
+                });
+                if (!isCurrent()) return;
+                if (typeof data.simulation !== 'boolean' || typeof data.plaintext_payload !== 'string' ||
+                    !Number.isInteger(data.pid) || typeof data.process_name !== 'string') {
+                    throw new Error('Unexpected capture response.');
+                }
+                payload.textContent = data.plaintext_payload;
+                captureId = data.capture_id || null;
+                capturedPid = data.pid;
+                const reportButton = document.createElement('button');
+                reportButton.id = 'incident-report-action';
+                reportButton.className = 'mt-4 px-4 py-2 bg-blue-900 text-white rounded disabled:opacity-40';
+                const brain = document.createElement('i');
+                brain.className = 'fa-solid fa-brain';
+                reportButton.append(brain, ' Generate AI Incident Report');
+                reportButton.disabled = !(captureId && selectedReportId);
+                reportButton.title = selectedReportId ? 'Explain server-recorded evidence; not definitive proof.' :
+                    'Run Stage 1 investigation, then capture again to bind the evidence.';
+                reportButton.addEventListener('click', generateIncidentReport);
+                payload.parentElement.after(reportButton);
+                setText('precrypt-badge', data.simulation ? 'SIMULATED HACKATHON PAYLOAD' :
+                    'LIVE PACKET PARSED — ATTRIBUTION UNVERIFIED');
+                setText('precrypt-pid', `${data.simulation ? 'Simulated' : 'Unverified'} process ID: ${data.pid} (${data.process_name})`);
+                if (!data.simulation) {
+                    const badge = document.createElement('span');
+                    badge.className = 'bg-red-900/40 text-red-400 border border-red-500/50 px-2 py-1 rounded text-[10px] font-bold uppercase ml-3';
+                    const icon = document.createElement('i');
+                    icon.className = 'fa-solid fa-satellite-dish animate-pulse';
+                    badge.append(icon, ' LIVE PACKET CAPTURE PARSED');
+                    byId('precrypt-pid').appendChild(badge);
+                }
+
+                result.classList.remove('hidden');
+                setText('status-indicator', `${data.message} · ${(data.stages || []).join(' → ')}`);
+            } catch (error) {
+                if (isCurrent()) {
+                    const message = error instanceof Error ? error.message : 'Precryption request failed.';
+                    setText('precrypt-badge', 'REQUEST FAILED — NO EVIDENCE');
+                    setText('precrypt-pid', 'Unavailable');
+                    payload.textContent = message;
+                    payload.classList.add('text-red-400', 'bg-red-900/20', 'border', 'border-red-500/50', 'p-4', 'rounded');
+                    result.classList.remove('hidden');
+                    setText('status-indicator', `Precryption failed: ${message}`);
+                }
+            } finally {
+                input.value = '';
+                button.disabled = readOnlyMode;
+                button.textContent = 'Run prototype';
+                button.removeAttribute('title');
+                precryptPending = false;
+            }
+        }
+
+        async function generateIncidentReport() {
+            if (!captureId || !stageOneReportId || chatPending) return;
+            switchMainTab('chat');
+            const message = 'Analyze extracted payload for Process ID ' + capturedPid;
+            appendChat(message, true);
+            const button = byId('incident-report-action');
+            const loading = appendChat('Explaining server-recorded capture evidence...');
+            button.disabled = true;
+            chatPending = true;
+            const selectedCaptureId = captureId;
+            try {
+                const data = await apiFetch('/api/chat', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        message, selected_ip: currentIp, use_llm: true,
+                        source_kind: inventorySource, time_window_minutes: inventoryMinutes,
+                        as_of: inventoryWindowEnd, capture_id: selectedCaptureId,
+                    }),
+                });
+                loading.textContent = data.reply;
+            } catch (error) {
+                loading.textContent = `Unable to explain capture: ${error.message}`;
+            } finally {
+                chatPending = false;
+                button.disabled = !(captureId && stageOneReportId);
+            }
+        }
+        resetLiveView();
+        restoreLiveSession();
+    </script>
+</body>
+</html>

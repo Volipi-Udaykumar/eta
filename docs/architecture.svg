@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="1400" viewBox="0 0 1300 1400" role="img" aria-labelledby="title description">
+  <title id="title">ETA-Hunter: implemented architecture and pending AMI connection</title>
+  <desc id="description">Gigamon AMI exports need an unverified deployment-specific adapter. The HTTP receiver validates normalized JSON and persists it in SQLite. Local math calculates features and retains rule-based audit results. Ollama requests historical baseline and behavioral playbook context through tools, then classifies every nonempty encrypted window with alternatives and uncertainty. The model's decision is not replaced by a fixed math verdict. Reports contain checked fact references, not guaranteed-correct reasoning. Scheduled hunts use the model by default. A separate MCP stdio server exposes the shared functions and behavioral assessment. No automatic enforcement or log deletion occurs.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#46617e"/>
+    </marker>
+    <marker id="pending-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#a76b13"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #18324c; }
+      .heading { font-size: 30px; font-weight: 700; }
+      .subheading { font-size: 16px; fill: #52677c; }
+      .label { font-size: 13px; font-weight: 700; letter-spacing: 1px; }
+      .node-title { font-size: 20px; font-weight: 700; }
+      .body { font-size: 16px; }
+      .small { font-size: 14px; fill: #52677c; }
+      .node { fill: #ffffff; stroke: #95aec7; stroke-width: 1.5; rx: 12; }
+      .step { fill: #edf5ff; stroke: #5994cd; stroke-width: 1.5; rx: 12; }
+      .store { fill: #eaf7f1; stroke: #509577; stroke-width: 1.5; rx: 12; }
+      .pending { fill: #fff7e7; stroke: #bf8726; stroke-width: 2; stroke-dasharray: 7 5; rx: 12; }
+      .edge { fill: none; stroke: #46617e; stroke-width: 2; marker-end: url(#arrow); }
+      .pending-edge { fill: none; stroke: #a76b13; stroke-width: 2; stroke-dasharray: 7 5; marker-end: url(#pending-arrow); }
+    </style>
+  </defs>
+  <rect width="1300" height="1400" fill="#f7fafc"/>
+  <text x="60" y="52" class="heading">ETA-Hunter | Metadata to evidence-linked threat reports</text>
+  <text x="60" y="80" class="subheading">Current prototype architecture: local inference, no decryption, no automatic enforcement</text>
+
+  <rect x="100" y="115" width="260" height="100" class="node"/>
+  <text x="120" y="145" class="node-title">Gigamon AMI</text>
+  <text x="120" y="172" class="body">Mirrored-traffic metadata</text>
+  <text x="120" y="196" class="small">IPFIX / CEF / release-specific JSON</text>
+  <path d="M360 165 H410" class="pending-edge"/>
+  <rect x="410" y="115" width="300" height="100" class="pending"/>
+  <text x="430" y="145" class="node-title">Collector / AMX / adapter</text>
+  <text x="430" y="172" class="body">Decode and normalize real exports</text>
+  <text x="430" y="196" class="small">PENDING: deployed schema + mapping</text>
+
+  <rect x="800" y="115" width="400" height="100" class="node"/>
+  <text x="820" y="145" class="node-title">Optional synthetic demo sender</text>
+  <text x="820" y="172" class="body">Uses the same JSON receiver</text>
+  <text x="820" y="196" class="small">source_kind=demo; never mixed into live data</text>
+
+  <rect x="60" y="255" width="1180" height="1080" rx="18" fill="#f0f5fa" stroke="#bacbda" stroke-width="1.5"/>
+  <text x="85" y="280" class="label">IMPLEMENTED LOCAL BACKEND</text>
+  <path d="M560 215 V240 H380 V305" class="pending-edge"/>
+  <path d="M800 165 H765 V355 H660" class="edge"/>
+
+  <rect x="100" y="305" width="560" height="100" class="step"/>
+  <text x="120" y="335" class="node-title">1. Receive and validate metadata</text>
+  <text x="120" y="363" class="body">POST /api/v2/metadata | bearer token | Pydantic schema</text>
+  <text x="120" y="388" class="small">UTC timestamps, delta counters, immutable record IDs, replay deduplication</text>
+  <path d="M380 405 V455" class="edge"/>
+
+  <rect x="100" y="455" width="560" height="110" class="store"/>
+  <text x="120" y="486" class="node-title">SQLite: metadata and investigation history</text>
+  <text x="120" y="514" class="body">Persistent records | separate live and demo namespaces</text>
+  <text x="120" y="541" class="small">Reports retain evidence snapshots; processed IDs prevent repeated hunts</text>
+  <path d="M380 565 V620" class="edge"/>
+
+  <rect x="100" y="620" width="560" height="80" class="step"/>
+  <text x="120" y="651" class="node-title">2. Tunnel filter</text>
+  <text x="120" y="678" class="body">Keep identified TLS / HTTPS / SSH / QUIC metadata</text>
+  <path d="M380 700 V750" class="edge"/>
+
+  <rect x="800" y="305" width="400" height="120" class="node"/>
+  <text x="820" y="335" class="node-title">Investigation triggers</text>
+  <text x="820" y="363" class="body">Analyst: POST /api/v2/investigate</text>
+  <text x="820" y="388" class="body">Optional scheduled / manual hunts</text>
+  <text x="820" y="411" class="small">Scheduled hunts use the LLM; configurable opt-out</text>
+  <path d="M1000 425 V460 H725 V785 H660" class="edge"/>
+  <text x="800" y="450" class="small">Calls shared investigation service</text>
+
+  <rect x="800" y="600" width="400" height="135" class="store"/>
+  <text x="820" y="631" class="node-title">Historical host baseline</text>
+  <text x="820" y="660" class="body">Prior 30-day observation window</text>
+  <text x="820" y="686" class="body">Rates, destinations, ASNs, JA3 / JA4</text>
+  <text x="820" y="713" class="small">At least 5 records; excludes current window</text>
+  <path d="M660 510 H750 V665 H800" class="edge"/>
+  <path d="M1000 735 V820 H660" class="edge"/>
+
+  <rect x="100" y="750" width="560" height="135" class="step"/>
+  <text x="120" y="781" class="node-title">3. Calculate behavioral features</text>
+  <text x="120" y="809" class="body">Timing variation + sample count + destination novelty</text>
+  <text x="120" y="835" class="body">Outbound byte asymmetry + rate deviation from baseline</text>
+  <text x="120" y="862" class="small">Rule indicators remain a separate audit, not the LLM's fixed verdict</text>
+  <path d="M380 885 V935" class="edge"/>
+
+  <rect x="100" y="935" width="560" height="90" class="step"/>
+  <text x="120" y="966" class="node-title">4a. LLM requests context through tools</text>
+  <text x="120" y="995" class="body">Fetch host baseline + retrieve local behavioral playbooks</text>
+  <path d="M380 1025 V1075" class="edge"/>
+
+  <rect x="100" y="1075" width="560" height="100" class="step"/>
+  <text x="120" y="1106" class="node-title">4b. Ollama analyzes and classifies behavior</text>
+  <text x="120" y="1134" class="body">Compare history | assess alternatives | express uncertainty</text>
+  <text x="120" y="1160" class="small">All encrypted windows; checked citations do not guarantee correctness</text>
+  <path d="M380 1175 V1220" class="edge"/>
+
+  <rect x="100" y="1220" width="560" height="90" class="store"/>
+  <text x="120" y="1251" class="node-title">Evidence-linked JSON investigation report</text>
+  <text x="120" y="1280" class="body">Model verdict | separate math audit | dry-run retention</text>
+  <path d="M100 1265 H80 V510 H100" class="edge"/>
+  <text x="91" y="1040" class="small" transform="rotate(-90 91 1040)">Persist report and evidence snapshot</text>
+
+  <rect x="800" y="935" width="400" height="150" class="node"/>
+  <text x="820" y="966" class="node-title">External MCP client</text>
+  <text x="820" y="994" class="body">Copilot / other authorized local host</text>
+  <text x="820" y="1020" class="body">stdio MCP server: mcp_server.py</text>
+  <text x="820" y="1046" class="small">analyze_host | fetch_host_baseline</text>
+  <text x="820" y="1069" class="small">retrieve_playbooks | assess_host_behavior</text>
+  <path d="M800 1010 H750 V850 H660" class="edge"/>
+  <text x="800" y="910" class="small">Direct Python access; not an HTTP API hop</text>
+
+  <rect x="800" y="1120" width="400" height="70" class="node"/>
+  <text x="820" y="1149" class="node-title">Glean: design context</text>
+  <text x="820" y="1175" class="small">No automatic runtime link to this microservice</text>
+
+  <rect x="800" y="1220" width="400" height="90" class="pending"/>
+  <text x="820" y="1251" class="node-title">Recommendations only</text>
+  <text x="820" y="1279" class="small">No SIEM delivery, policy writes, or log deletion</text>
+  <text x="60" y="1368" class="small">Blue/green: implemented local pipeline. Amber adapter: pending integration. Retention actions: dry-run recommendations only.</text>
+  <text x="60" y="1390" class="small">Not shown: legacy POST /investigate remains a separate static-mock demonstration, not the live pipeline.</text>
+</svg>

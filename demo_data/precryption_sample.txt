@@ -1,0 +1,6 @@
+POST /demo/download HTTP/1.1
+Host: demo.invalid
+Content-Type: application/json
+Authorization: Bearer synthetic-demo-token
+
+{"download_url":"https://demo.invalid/reverse-shell.sh","execute":false,"simulation":true}

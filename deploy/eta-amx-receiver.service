@@ -1,0 +1,27 @@
+[Unit]
+Description=ETA-Hunter AMX metadata spool
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=eta-amx
+Group=eta-amx
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/eta-amx/amx_receiver.py --host 0.0.0.0 --port 8443 --peer 192.168.89.199 --certificate /etc/eta-hunter/tls/collector.crt --private-key /etc/eta-hunter/tls/collector.key --token-file /etc/eta-hunter/tls/receiver.token --spool /var/lib/eta-amx/spool.sqlite
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/eta-amx
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET
+
+[Install]
+WantedBy=multi-user.target

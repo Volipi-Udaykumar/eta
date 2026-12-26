@@ -1,0 +1,69 @@
+{
+  "captured_at_utc": "2026-12-23T02:35:04.983075+00:00",
+  "notice": "Redacted inventory, not a restorable backup. Credentials, keys, raw headers, database contents, and non-allowlisted settings are omitted.",
+  "ami": {
+    "management_ip": "10.0.3.77",
+    "data_ip": "10.0.1.79",
+    "app_instance": "appInst2",
+    "profile_alias": "appProfile1",
+    "application_id": true,
+    "timestamp": {
+      "flowEndMsec": true,
+      "flowStartMsec": true
+    },
+    "ssl_attributes": {
+      "protocol-version": "true",
+      "server-name": "true"
+    }
+  },
+  "amx": {
+    "public_management_ip": "10.115.202.210",
+    "data_ip": "10.0.3.179",
+    "collector_facing_ip": "192.168.89.199",
+    "app_instance": "appInst10",
+    "ingestor": {
+      "name": "eta-ami-ingestor",
+      "type": "ami",
+      "port": 514,
+      "enable": true
+    },
+    "exporter": {
+      "name": "eta-json-collector",
+      "enable": true,
+      "type": "ami",
+      "ifaceIPAddress": "192.168.89.199",
+      "format": "json",
+      "interval": 30,
+      "maxEntries": 5000,
+      "writers": 4,
+      "retries": 4,
+      "zip": true
+    },
+    "collector_endpoint": "https://192.168.89.148:8443/amx",
+    "eta_token_header_count": 1,
+    "header_values": "omitted"
+  },
+  "fm": {
+    "session_names": [
+      "ma",
+      "mas-amx"
+    ],
+    "amx_session_id": "7c1fc603-77b5-4016-88ac-4faa2a9f3486",
+    "note": "Session configuration not exported; FM was not authenticated."
+  },
+  "demo": {
+    "docker_host": "10.0.1.87",
+    "victim_host": "10.0.1.254",
+    "prepared_containers_per_vm": 50,
+    "workers_per_vm": 30,
+    "worker_duration_minutes": 10,
+    "listener_port": 18080,
+    "tls_certificate_verification": "disabled by existing demo scripts; lab only"
+  },
+  "commands": {
+    "health": "curl --noproxy \"*\" -sS http://127.0.0.1:8000/health",
+    "preflight": "cd /Users/uvolipi/Documents/ETA && export ETA_DEMO_CONTAINER_COUNT=50 && IFS= read -r ETA_API_TOKEN < \"$HOME/.eta-hunter-token.RVuU4v\" && export ETA_API_TOKEN && bash examples/start_demo.sh --check",
+    "start": "cd /Users/uvolipi/Documents/ETA && export ETA_DEMO_CONTAINER_COUNT=50 && IFS= read -r ETA_API_TOKEN < \"$HOME/.eta-hunter-token.RVuU4v\" && export ETA_API_TOKEN && bash examples/start_demo.sh",
+    "stop": "cd /Users/uvolipi/Documents/ETA && bash examples/start_demo.sh --stop"
+  }
+}

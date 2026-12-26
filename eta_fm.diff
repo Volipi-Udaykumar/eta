@@ -1,0 +1,320 @@
+diff --git a/modules/libs/vfm-api/src/main/java/com/gigamon/cloud/fabricNode/vseries/VSeriesAppOgw.java b/modules/libs/vfm-api/src/main/java/com/gigamon/cloud/fabricNode/vseries/VSeriesAppOgw.java
+index a240c61c1d7..f1e87b91d31 100644
+--- a/modules/libs/vfm-api/src/main/java/com/gigamon/cloud/fabricNode/vseries/VSeriesAppOgw.java
++++ b/modules/libs/vfm-api/src/main/java/com/gigamon/cloud/fabricNode/vseries/VSeriesAppOgw.java
+@@ -14,6 +14,9 @@ import com.gigamon.cms.service.CryptoSecurityProviderService;
+ import org.apache.commons.collections4.CollectionUtils;
+ import org.apache.commons.lang3.builder.EqualsBuilder;
+ import org.apache.commons.lang3.builder.HashCodeBuilder;
++// @ai-start tool=copilot
++import org.apache.commons.lang3.builder.ReflectionToStringBuilder;
++// @ai-end
+ import org.apache.commons.lang3.builder.ToStringBuilder;
+ import org.apache.commons.lang3.builder.ToStringStyle;
+ 
+@@ -477,7 +480,10 @@ public class VSeriesAppOgw extends VSeriesAppConfig {
+ 
+             @Override
+             public String toString() {
+-                return ToStringBuilder.reflectionToString(this, ToStringStyle.NO_CLASS_NAME_STYLE);
++                // @ai-start tool=copilot
++                return new ReflectionToStringBuilder(this, ToStringStyle.NO_CLASS_NAME_STYLE)
++                        .setExcludeFieldNames("headers").toString();
++                // @ai-end
+             }
+         }
+ 
+diff --git a/modules/libs/vfm-api/src/main/java/com/gigamon/cloud/monitoringSession/util/MonitoringSessionOgwUtil.java b/modules/libs/vfm-api/src/main/java/com/gigamon/cloud/monitoringSession/util/MonitoringSessionOgwUtil.java
+index 41c4a82aa1c..b6b73fe9db0 100644
+--- a/modules/libs/vfm-api/src/main/java/com/gigamon/cloud/monitoringSession/util/MonitoringSessionOgwUtil.java
++++ b/modules/libs/vfm-api/src/main/java/com/gigamon/cloud/monitoringSession/util/MonitoringSessionOgwUtil.java
+@@ -4,6 +4,9 @@
+ 
+ package com.gigamon.cloud.monitoringSession.util;
+ 
++// @ai-start tool=copilot
++import java.util.ArrayList;
++// @ai-end
+ import java.util.List;
+ import java.util.Map;
+ 
+@@ -38,9 +41,14 @@ public class MonitoringSessionOgwUtil {
+     }
+     
+     public static List<String> getMaskedHeaders(List<String> headers, List<String> secureKeys) {
+-        maskHeadersContainingSecureKeys(headers, secureKeys);
+-        return headers;
+-
++        // @ai-start tool=copilot
++        if (headers == null) {
++            return null;
++        }
++        List<String> maskedHeaders = new ArrayList<>(headers);
++        maskHeadersContainingSecureKeys(maskedHeaders, secureKeys);
++        return maskedHeaders;
++        // @ai-end
+     }
+     
+     private static void maskHeadersContainingSecureKeys(List<String> headers,List<String> secureKeys) {
+diff --git a/modules/libs/vfm-api/src/test/java/com/gigamon/cloud/monitoringSession/app/MonitoringSessionAppOgwTest.java b/modules/libs/vfm-api/src/test/java/com/gigamon/cloud/monitoringSession/app/MonitoringSessionAppOgwTest.java
+index 6f7cd9f5cb3..9cd11f495e4 100644
+--- a/modules/libs/vfm-api/src/test/java/com/gigamon/cloud/monitoringSession/app/MonitoringSessionAppOgwTest.java
++++ b/modules/libs/vfm-api/src/test/java/com/gigamon/cloud/monitoringSession/app/MonitoringSessionAppOgwTest.java
+@@ -10,6 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
+ import static org.junit.jupiter.api.Assertions.assertTrue;
+ 
+ import java.util.List;
++// @ai-start tool=copilot
++import java.util.ArrayList;
++// @ai-end
+ import org.junit.jupiter.api.Test;
+ 
+ import com.gigamon.cloud.monitoringSession.app.MonitoringSessionAppOgw.ExporterConf.CloudUploadConf;
+@@ -21,6 +24,29 @@ import com.gigamon.cloud.monitoringSession.app.MonitoringSessionAppOgw.ExporterC
+ class MonitoringSessionAppOgwTest
+ {
+ 
++    // @ai-start tool=copilot
++    @Test
++    void maskingDoesNotChangeStoredHeaders() {
++        CloudUploadConf conf = new CloudUploadConf();
++        List<String> headers = new ArrayList<>(List.of("X-ETA-Token:synthetic-value", "Accept:application/json",
++                "X-ETA-Token:second-value"));
++        conf.setMaskedHeaders(headers);
++        conf.setSecureKeys(List.of("X-ETA-Token"));
++
++        assertEquals(List.of("X-ETA-Token:****", "Accept:application/json", "X-ETA-Token:****"),
++                conf.getMaskedHeaders());
++        assertEquals(List.of("X-ETA-Token:synthetic-value", "Accept:application/json",
++                "X-ETA-Token:second-value"), conf.getPlainHeaders());
++        assertEquals(conf.getPlainHeaders(), headers);
++
++        conf.setMaskedHeaders(List.of("X-ETA-Token:synthetic-value"));
++        assertEquals(List.of("X-ETA-Token:****"), conf.getMaskedHeaders());
++        assertEquals(List.of("X-ETA-Token:synthetic-value"), conf.getPlainHeaders());
++        conf.setMaskedHeaders(null);
++        assertNull(conf.getMaskedHeaders());
++    }
++    // @ai-end
++
+     @Test
+     void toolNameGetterSetterTest() {
+         MonitoringSessionAppOgw.ExporterConf.CloudUploadConf conf = new CloudUploadConf();
+diff --git a/modules/libs/vfm-monitoring-session/src/main/java/com/gigamon/cloud/application/builder/OgwAppBuilder.java b/modules/libs/vfm-monitoring-session/src/main/java/com/gigamon/cloud/application/builder/OgwAppBuilder.java
+index 4e336a9501b..10bf7b00a31 100644
+--- a/modules/libs/vfm-monitoring-session/src/main/java/com/gigamon/cloud/application/builder/OgwAppBuilder.java
++++ b/modules/libs/vfm-monitoring-session/src/main/java/com/gigamon/cloud/application/builder/OgwAppBuilder.java
+@@ -86,8 +86,11 @@ public class OgwAppBuilder implements ApplicationBuilder {
+ 
+     private void processCloudUploadConfigs(List<CloudUploadConf> msCloudUploadConf, List<CloudUploadConf> request) {
+         for (CloudUploadConf sourceConf : request) {
+-            if (sourceConf.getPlainHeaders().isEmpty()) {
+-                if (sourceConf.getPlainEndpoint().endsWith(MonitoringSessionOgwUtil.ASTERISK)) {
++            if (CollectionUtils.isEmpty(sourceConf.getPlainHeaders())) {
++                // @ai-start tool=copilot
++                if (StringUtils.isNotBlank(sourceConf.getPlainEndpoint())
++                        && sourceConf.getPlainEndpoint().endsWith(MonitoringSessionOgwUtil.ASTERISK)) {
++                    // @ai-end
+                     for (CloudUploadConf targetConf : msCloudUploadConf) {
+                         String plainEndpoint = targetConf.getPlainEndpoint();
+                         if (!plainEndpoint.endsWith(MonitoringSessionOgwUtil.ASTERISK)
+@@ -96,25 +99,46 @@ public class OgwAppBuilder implements ApplicationBuilder {
+                         }
+                     }
+                 }
+-            } else if (!sourceConf.getSecureKeys().isEmpty()) {
++            } else if (CollectionUtils.isNotEmpty(sourceConf.getSecureKeys())) {
+                 for (CloudUploadConf targetConf : msCloudUploadConf) {
+-                    modifySourceConf(sourceConf.getPlainHeaders(), targetConf.getPlainHeaders());
++                    if (StringUtils.equals(sourceConf.getId(), targetConf.getId())) {
++                        // @ai-start tool=copilot
++                        modifySourceConf(sourceConf.getPlainHeaders(), targetConf.getPlainHeaders(),
++                                sourceConf.getSecureKeys());
++                        // @ai-end
++                        break;
++                    }
+                 }
+             }
+         }
+     }
+ 
+-    private static void modifySourceConf(List<String> sourceConf, List<String> targetConf) {
++    // @ai-start tool=copilot
++    private static void modifySourceConf(List<String> sourceConf, List<String> targetConf,
++            List<String> secureKeys) {
++        if (CollectionUtils.isEmpty(sourceConf) || CollectionUtils.isEmpty(targetConf)
++                || CollectionUtils.isEmpty(secureKeys)) {
++            return;
++        }
+         for (String targetHeader : targetConf) {
+-            String[] targetValues = targetHeader.split(":");
++            int targetSeparator = targetHeader.indexOf(':');
++            if (targetSeparator < 0) {
++                continue;
++            }
++            String targetHeaderName = targetHeader.substring(0, targetSeparator);
++            if (!secureKeys.contains(targetHeaderName)) {
++                continue;
++            }
+             for (int i = 0; i < sourceConf.size(); i++) {
+                 String sourceHeader = sourceConf.get(i);
+-                if (sourceHeader.equals(targetValues[0] + ":"+MonitoringSessionOgwUtil.ASTERISK.repeat(4))) {
++                if (sourceHeader.equals(targetHeaderName + ":"
++                        + MonitoringSessionOgwUtil.ASTERISK.repeat(4))) {
+                     sourceConf.set(i, targetHeader);
+                     break;
+                 }
+             }
+         }
+     }
++    // @ai-end
+ }
+ 
+diff --git a/modules/libs/vfm-monitoring-session/src/test/java/com/gigamon/cloud/application/builder/OgwAppBuilderTest.java b/modules/libs/vfm-monitoring-session/src/test/java/com/gigamon/cloud/application/builder/OgwAppBuilderTest.java
+index bef1695d048..da560903aee 100644
+--- a/modules/libs/vfm-monitoring-session/src/test/java/com/gigamon/cloud/application/builder/OgwAppBuilderTest.java
++++ b/modules/libs/vfm-monitoring-session/src/test/java/com/gigamon/cloud/application/builder/OgwAppBuilderTest.java
+@@ -35,6 +35,11 @@ import com.gigamon.cms.ser.CmsSerializer;
+ import com.gigamon.cms.ser.SerializationManager;
+ import com.gigamon.cms.ser.json.JsonJacksonSerializer;
+ import com.gigamon.cms.web.rest.CmsInvalidParameterException;
++// @ai-start tool=copilot
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import com.gigamon.cloud.monitoringSession.app.MonitoringSessionAppOgw.ExporterConf.CloudUploadConf;
++// @ai-end
+ 
+ /**
+  * @author jeeva
+@@ -123,6 +128,31 @@ class OgwAppBuilderTest
+         assertThrows(CmsInvalidParameterException.class, () -> builder.build(ms, finalOgwApp));
+     }
+ 
++    // @ai-start tool=copilot
++    @Test
++    void maskedApiUpdateRetainsExistingSecureHeader() throws Exception {
++        CloudUploadConf upload = new CloudUploadConf();
++        upload.setId("collector-id");
++        upload.setSecureKeys(List.of("X-ETA-Token"));
++        upload.setMaskedHeaders(new ArrayList<>(List.of("X-ETA-Token:synthetic-value")));
++        MonitoringSessionAppOgw.ExporterConf exporter = new MonitoringSessionAppOgw.ExporterConf();
++        exporter.setCloudUpload(List.of(upload));
++        MonitoringSessionAppOgw existing = new MonitoringSessionAppOgw();
++        existing.setId("app-id");
++        existing.setExporter(exporter);
++        existing.setIngestor(List.of(new IngestorConf("ingestor", 514, IngestorType.ami)));
++        MonitoringSession session = new MonitoringSession();
++        session.setApplications(List.of(existing));
++
++        MonitoringSessionAppOgw request = jsonMapper.readValue(jsonMapper.writeValueAsString(existing),
++                MonitoringSessionAppOgw.class);
++        assertTrue(request.getExporter().getCloudUpload().get(0).getPlainHeaders().contains("X-ETA-Token:****"));
++        builder.build(session, request);
++        assertTrue(request.getExporter().getCloudUpload().get(0).getPlainHeaders()
++                .contains("X-ETA-Token:synthetic-value"));
++    }
++    // @ai-end
++
+     private MonitoringSession getMonitoringSession(String fileName){
+         CmsSerializer serializer = serMgr.getCmsSerializer(true);
+         String payloadString = getPayLoadString(fileName);
+diff --git a/modules/libs/vfm-monitoring-session/src/test/java/com/gigamon/cloud/monitoringSession/application/converter/VSeriesAppOgwConverterTest.java b/modules/libs/vfm-monitoring-session/src/test/java/com/gigamon/cloud/monitoringSession/application/converter/VSeriesAppOgwConverterTest.java
+index 529e7d5d2f5..f32f2b61ad4 100644
+--- a/modules/libs/vfm-monitoring-session/src/test/java/com/gigamon/cloud/monitoringSession/application/converter/VSeriesAppOgwConverterTest.java
++++ b/modules/libs/vfm-monitoring-session/src/test/java/com/gigamon/cloud/monitoringSession/application/converter/VSeriesAppOgwConverterTest.java
+@@ -21,6 +21,19 @@ import com.gigamon.cloud.monitoringSession.app.Application;
+ import com.gigamon.cloud.monitoringSession.app.MonitoringSessionAppOgw;
+ import com.gigamon.cloud.monitoringSession.app.MonitoringSessionAppOgw.AttrEnrichmentConf;
+ import com.gigamon.cloud.monitoringSession.app.MonitoringSessionAppOgw.IngestorConf.IngestorType;
++// @ai-start tool=copilot
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.gigamon.cloud.monitoringSession.MonitoringSession;
++import com.gigamon.cloud.monitoringSession.dao.MonitoringSessionDaoMongo;
++import com.gigamon.cloud.vseries.deploy.VSeriesEntityDiffBuilder;
++import com.gigamon.cloud.vseries.deploy.dao.VSeriesMonitorSessionInventoryDaoMongo;
++import com.gigamon.cloud.vseries.deploy.domain.VSeriesNodeMonitorSession;
++import com.gigamon.cms.db.mongo.MongoDBTestServerConfiguration;
++import com.gigamon.cms.diff.DiffReport;
++import com.gigamon.cms.ser.json.JsonJacksonSerializer;
++import org.springframework.data.mongodb.core.MongoTemplate;
++// @ai-end
+ 
+ /**
+  * @author stanaskovic
+@@ -31,6 +44,75 @@ public class VSeriesAppOgwConverterTest
+ 
+     public VSeriesAppOgwConverter converter = new VSeriesAppOgwConverter();
+ 
++    // @ai-start tool=copilot
++    @Test
++    public void secureHeadersSurviveApiSaveDeploymentAndSync() throws Exception {
++        ObjectMapper mapper = JsonJacksonSerializer.gigaDefaultObjectMapper(false);
++        MonitoringSessionAppOgw.ExporterConf.CloudUploadConf upload =
++                new MonitoringSessionAppOgw.ExporterConf.CloudUploadConf();
++        upload.setName("collector");
++        upload.setSecureKeys(List.of("X-ETA-Token"));
++        upload.setMaskedHeaders(new ArrayList<>(List.of("X-ETA-Token:synthetic-value", "Accept:application/json")));
++        MonitoringSessionAppOgw.ExporterConf exporter = new MonitoringSessionAppOgw.ExporterConf();
++        exporter.setCloudUpload(List.of(upload));
++        MonitoringSessionAppOgw app = new MonitoringSessionAppOgw();
++        app.setExporter(exporter);
++
++        JsonNode response = mapper.readTree(mapper.writeValueAsString(app));
++        JsonNode responseUpload = response.path("exporter").path("cloudUpload").get(0);
++        Assertions.assertEquals("X-ETA-Token:****", responseUpload.path("headers").get(0).asText());
++        Assertions.assertFalse(responseUpload.has("plainHeaders"));
++
++        MongoDBTestServerConfiguration.MongoTestContext mongoContext =
++                MongoDBTestServerConfiguration.createMongoTestContext();
++        MongoTemplate mongo = mongoContext.getMongoTemplate();
++        MonitoringSessionDaoMongo sessions = new MonitoringSessionDaoMongo(mongo);
++        VSeriesMonitorSessionInventoryDaoMongo inventory = new VSeriesMonitorSessionInventoryDaoMongo(mongo);
++        VirtDomainId domainId = VirtDomainId.forAws("secure-header-test-domain");
++        MonitoringSession session = new MonitoringSession();
++        session.setId("secure-header-test-session");
++        session.setApplications(List.of(app));
++        try {
++            sessions.create(session);
++            MonitoringSession saved = sessions.findById(session.getId());
++            MonitoringSessionAppOgw savedApp = (MonitoringSessionAppOgw) saved.getApplications().get(0);
++            Assertions.assertTrue(savedApp.getExporter().getCloudUpload().get(0).getPlainHeaders()
++                    .contains("X-ETA-Token:synthetic-value"));
++
++            VSeriesAppOgw desired = (VSeriesAppOgw) converter.convert(savedApp, domainId, session.getId(), "node", "6.9");
++            desired.setInstName("appInst0");
++            Assertions.assertTrue(desired.getExporter().getCloudUpload().get(0).getHeaders()
++                    .contains("X-ETA-Token:synthetic-value"));
++            Assertions.assertFalse(desired.toString().contains("synthetic-value"));
++            VSeriesNodeMonitorSession nodeSession = new VSeriesNodeMonitorSession(domainId, "node", session.getId());
++            nodeSession.addAppConfigs(desired);
++            inventory.createOrUpdateMonitorSession(nodeSession);
++
++            VSeriesAppOgw storedDesired = (VSeriesAppOgw) inventory.getMonitorSession(domainId, "node", session.getId())
++                    .getAppConfigs().get(0);
++            Assertions.assertTrue(storedDesired.getExporter().getCloudUpload().get(0).getHeaders()
++                    .contains("X-ETA-Token:synthetic-value"));
++            JsonNode payload = mapper.readTree(mapper.writeValueAsString(storedDesired));
++            Assertions.assertTrue(payload.path("exporter").path("cloudUpload").get(0).path("headers").get(0)
++                    .asText().equals("X-ETA-Token:synthetic-value"));
++
++            upload.setMaskedHeaders(new ArrayList<>(List.of("X-ETA-Token:****", "Accept:application/json")));
++            VSeriesAppOgw drift = (VSeriesAppOgw) converter.convert(app, domainId, session.getId(), "node", "6.9");
++            drift.setInstName("appInst0");
++            DiffReport<String, VSeriesAppConfig> report = new VSeriesEntityDiffBuilder<VSeriesAppConfig>()
++                    .buildDiffReport(List.of(drift), List.of(storedDesired), "appConfig");
++            Assertions.assertFalse(report.isIdentical());
++            VSeriesAppOgw syncUpdate = (VSeriesAppOgw) report.getUpdates().get(0).getSubject();
++            Assertions.assertTrue(syncUpdate.getExporter().getCloudUpload().get(0).getHeaders()
++                    .contains("X-ETA-Token:synthetic-value"));
++        } finally {
++            sessions.delete(session.getId());
++            inventory.deleteMonitorSession(domainId, "node", session.getId());
++            MongoDBTestServerConfiguration.destroyMongoServer(mongoContext.getMongoServer());
++        }
++    }
++    // @ai-end
++
+     @Test
+     public void convertTest() {
+         MonitoringSessionAppOgw application = new MonitoringSessionAppOgw();

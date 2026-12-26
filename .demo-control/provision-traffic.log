@@ -1,0 +1,172 @@
+Warning: Permanently added '10.115.202.208' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.0.1.87' (ED25519) to the list of known hosts.
+10.0.1.87: 100 guarded running nodes; UCT-V active; port 18080 free.
+Warning: Permanently added '10.115.202.208' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.0.1.254' (ED25519) to the list of known hosts.
+10.0.1.254: 100 guarded running nodes; UCT-V active; port 18080 free.
+Authenticated backend ready. This does not verify FM, processor scope or clean baselines.
+Warning: Permanently added '10.115.202.208' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.0.1.87' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.115.202.208' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.0.1.254' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.115.202.208' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.0.1.87' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.115.202.208' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.0.1.87' (ED25519) to the list of known hosts.
+Running as unit: eta-demo-https.service
+Warning: Permanently added '10.115.202.208' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.0.1.254' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.115.202.208' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.0.1.254' (ED25519) to the list of known hosts.
+Running as unit: eta-demo-https.service
+Warning: Permanently added '10.115.202.208' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.0.1.87' (ED25519) to the list of known hosts.
+Verified HTTPS connectivity to 10.0.1.254:18080.
+Warning: Permanently added '10.115.202.208' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.0.1.254' (ED25519) to the list of known hosts.
+Verified HTTPS connectivity to 10.0.1.87:18080.
+Preparing both pools concurrently; shared start epoch: 1797682978.
+Selecting randomized hosts with existing curl; no APK installs during this launch.
+Warning: Permanently added '10.115.202.208' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.115.202.208' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.0.1.87' (ED25519) to the list of known hosts.
+Warning: Permanently added '10.0.1.254' (ED25519) to the list of known hosts.
+Preparing exactly 30 guarded Alpine hosts: 8 HTTPS keepalive, 8 HTTPS callbacks, 7 uploads, 7 HTTPS bursts.
+Prepared victim_gen_7 (172.21.0.8): curl already available
+Prepared victim_gen_17 (172.21.0.18): curl already available
+Prepared victim_gen_10 (172.21.0.11): curl already available
+Prepared victim_gen_19 (172.21.0.20): curl already available
+Prepared victim_gen_24 (172.21.0.25): curl already available
+Prepared victim_gen_21 (172.21.0.22): curl already available
+Preparing exactly 30 guarded Alpine hosts: 8 HTTPS keepalive, 8 HTTPS callbacks, 7 uploads, 7 HTTPS bursts.
+Prepared victim_gen_20 (172.21.0.21): curl already available
+Prepared traffic_gen_27 (172.20.0.28): curl already available
+Prepared victim_gen_8 (172.21.0.9): curl already available
+Prepared traffic_gen_3 (172.20.0.4): curl already available
+Prepared victim_gen_25 (172.21.0.26): curl already available
+Prepared traffic_gen_17 (172.20.0.18): curl already available
+Prepared victim_gen_16 (172.21.0.17): curl already available
+Prepared traffic_gen_1 (172.20.0.2): curl already available
+Prepared victim_gen_13 (172.21.0.14): curl already available
+Prepared traffic_gen_11 (172.20.0.12): curl already available
+Prepared victim_gen_6 (172.21.0.7): curl already available
+Prepared traffic_gen_13 (172.20.0.14): curl already available
+Prepared victim_gen_14 (172.21.0.15): curl already available
+Prepared traffic_gen_12 (172.20.0.13): curl already available
+Prepared victim_gen_11 (172.21.0.12): curl already available
+Prepared traffic_gen_22 (172.20.0.23): curl already available
+Prepared victim_gen_1 (172.21.0.2): curl already available
+Prepared traffic_gen_24 (172.20.0.25): curl already available
+Prepared victim_gen_9 (172.21.0.10): curl already available
+Prepared traffic_gen_2 (172.20.0.3): curl already available
+Prepared victim_gen_15 (172.21.0.16): curl already available
+Prepared traffic_gen_15 (172.20.0.16): curl already available
+Prepared victim_gen_2 (172.21.0.3): curl already available
+Prepared traffic_gen_5 (172.20.0.6): curl already available
+Prepared victim_gen_30 (172.21.0.31): curl already available
+Prepared traffic_gen_4 (172.20.0.5): curl already available
+Prepared victim_gen_12 (172.21.0.13): curl already available
+Prepared traffic_gen_7 (172.20.0.8): curl already available
+Prepared victim_gen_4 (172.21.0.5): curl already available
+Prepared traffic_gen_18 (172.20.0.19): curl already available
+Prepared victim_gen_26 (172.21.0.27): curl already available
+Prepared traffic_gen_30 (172.20.0.31): curl already available
+Prepared victim_gen_27 (172.21.0.28): curl already available
+Prepared traffic_gen_10 (172.20.0.11): curl already available
+Prepared victim_gen_23 (172.21.0.24): curl already available
+Prepared victim_gen_29 (172.21.0.30): curl already available
+Prepared traffic_gen_26 (172.20.0.27): curl already available
+Prepared victim_gen_5 (172.21.0.6): curl already available
+Prepared traffic_gen_14 (172.20.0.15): curl already available
+Prepared victim_gen_28 (172.21.0.29): curl already available
+Prepared traffic_gen_19 (172.20.0.20): curl already available
+Prepared victim_gen_18 (172.21.0.19): curl already available
+Prepared traffic_gen_9 (172.20.0.10): curl already available
+Prepared victim_gen_22 (172.21.0.23): curl already available
+Prepared traffic_gen_23 (172.20.0.24): curl already available
+Prepared victim_gen_3 (172.21.0.4): curl already available
+Prepared traffic_gen_25 (172.20.0.26): curl already available
+Prepared traffic_gen_16 (172.20.0.17): curl already available
+Prepared traffic_gen_20 (172.20.0.21): curl already available
+Prepared traffic_gen_29 (172.20.0.30): curl already available
+Prepared traffic_gen_21 (172.20.0.22): curl already available
+Prepared traffic_gen_6 (172.20.0.7): curl already available
+Prepared traffic_gen_28 (172.20.0.29): curl already available
+Prepared traffic_gen_8 (172.20.0.9): curl already available
+Prepared all 30 hosts; waiting for shared epoch 1797682978.
+Prepared all 30 hosts; waiting for shared epoch 1797682978.
+[01/30] traffic_gen_27 21bc151981cc251d89edcc47191b9156773a7cf062eda96b439fe5e620d6ee1e (172.20.0.28): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.254
+[01/30] victim_gen_7 aa82756199fac7698a9a32a19af7f5699f54222e591609aa2eab650eb89b14b1 (172.21.0.8): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.87
+[02/30] traffic_gen_3 a9dca5de48867ff63e921272bce000747a4b05ddbce9c955514b46545ed24f0a (172.20.0.4): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.254
+[02/30] victim_gen_17 84d1ab49abc00497d33ef11a302ac48be09460bce7eaefdbb2493fc3b8f31dce (172.21.0.18): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.87
+[03/30] traffic_gen_17 6a0fdb12e0bbed5abbbf89a746ae47b38a423866f6f37e882db0ea1df21c9fd2 (172.20.0.18): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.254
+[03/30] victim_gen_10 1e495cb7082771bdb857b1997f9e45cbc58c207ce559bceae662d072e6c4cbb5 (172.21.0.11): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.87
+[04/30] traffic_gen_1 ddf11fcf75e0891ad877c8a233e27330d7c2aaf66cbfb8fa34058d3c9bd5378d (172.20.0.2): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.254
+[04/30] victim_gen_19 04672357ef3e18cb2d8f5799f51c45ba30fe0566d4d41b627af3c3273dd50fed (172.21.0.20): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.87
+[05/30] traffic_gen_11 24982d71e6f530897122afa4887a650efc5be98dfa842e0367e72ef8b9c7e5de (172.20.0.12): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.254
+[05/30] victim_gen_24 3e8f3c0397338a3f90f69ea5558d11e263a0f2442998092a9f8eaef45e47043b (172.21.0.25): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.87
+[06/30] traffic_gen_13 0da178cc1d9eba5de6fa2582f1513eb43b014eb37d83412b9c509f8587f7ecca (172.20.0.14): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.254
+[06/30] victim_gen_21 d14c6ec1750c40562f74fa708ea2efa58ed467be64b525b31c8489902dab427e (172.21.0.22): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.87
+[07/30] traffic_gen_12 3befaec439608d3597de1d97a1ffb22b1ca594e4e05444edc06fb6f25b4186e8 (172.20.0.13): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.254
+[07/30] victim_gen_20 3fa0cee33498ca2b81cf21588aea9e8e3b68b5b2eb5f4ea1f4fb8252cdac455f (172.21.0.21): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.87
+[08/30] traffic_gen_22 39b775cde34aabfff3af5c83ef5aabefbe5435b3059c5da33146f2cf9599ca14 (172.20.0.23): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.254
+[08/30] victim_gen_8 982fa3b1ab12272d5cdea408763a948e7a4acf478cec089792091d4e2b39b61b (172.21.0.9): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.87
+[09/30] traffic_gen_24 889072b06de98c290a7fb0a946cfb96610a8fa4d8065cf2c0c9dfe0f3b74f1b8 (172.20.0.25): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.254
+[09/30] victim_gen_25 eda01a8c5d530e1f27e0e5b36d77fee2eb6fc774869ecccce10e558f73835a4b (172.21.0.26): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.87
+[10/30] traffic_gen_2 14ea1b11de5c951f5b1b7f587e2fe625497f5d2e2aec783d655c6cbd36843ba6 (172.20.0.3): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.254
+[10/30] victim_gen_16 fb070e0af54d5e91b708d231acf5622fe5192345df69f92cefa89cf8128259df (172.21.0.17): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.87
+[11/30] traffic_gen_15 ad3a45e3838823bc1d1ceaf9ac88d9af3dd6fc01dcd75f47331e53a088b7a38c (172.20.0.16): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.254
+[11/30] victim_gen_13 86b5426f2bb5294b330294ba111a64ef7643d94dd9adcdbdf808e229ede8ab9f (172.21.0.14): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.87
+[12/30] traffic_gen_5 9506e04cb42347564f55cc1be4b29eff1c94751b591bf10be469d8a4162dce4f (172.20.0.6): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.254
+[12/30] victim_gen_6 d5533a3a6bae144ac7634a7546167e3ffde07a2a6d54c447bb21b0e69b959328 (172.21.0.7): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.87
+[13/30] traffic_gen_4 b72e864fd041a4240329693019bab0c930bf1123a4c74d56bd4c00be6d5d35ca (172.20.0.5): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.254
+[13/30] victim_gen_14 26e95055496f469d969094bb908de3924476cc0c6e0d9a3b4cfd6aa1b1d18660 (172.21.0.15): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.87
+[14/30] traffic_gen_7 c93afd920de2d7f181addc202a2acb3781fcfd3e47ebeba5bdcc5c322395a4e6 (172.20.0.8): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.254
+[14/30] victim_gen_11 7ec3eaaa28c475c576b5ad1139c056befc400e3f9a6a16077a2019c14cac6b39 (172.21.0.12): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.87
+[15/30] traffic_gen_18 c594c1eb3ee62d0d117b5a028d2d4327be72ab063a48d4ebc8ef6d5da01d8768 (172.20.0.19): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.254
+[15/30] victim_gen_1 7cb66214905d0b9d72b6360dfcfbda0ccbedbf738dd769d4733e1c13db4c995d (172.21.0.2): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.87
+[16/30] victim_gen_9 e7ef64002dbf6d87db8df9d6d2a1af045b235bc847065f93dd5608574d97a8eb (172.21.0.10): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.87
+[16/30] traffic_gen_30 9e3306b2917aa2778bf4cf80463ffccdb2fadacb85f1a606a28321d9433a91dc (172.20.0.31): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.254
+[17/30] traffic_gen_10 1d065e0ea6cbe7f7182c959e39dd1f1de16a1d2a80c8848fb504c28136a1596c (172.20.0.11): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.254
+[17/30] victim_gen_15 c9f944264d700034fc6f4f8514e09e6d4de1d2e4965672af5bf5785966a10e80 (172.21.0.16): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.87
+[18/30] traffic_gen_26 61e34e622fc90b8eb58f348c719f1a6c0064888ffeffcb940caf242ab50b4c8a (172.20.0.27): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.254
+[18/30] victim_gen_2 c7925e783ed09c27e168ee65d6c0c5f25039db4031eaa38bf97bdc3726eea8e6 (172.21.0.3): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.87
+[19/30] victim_gen_30 8a80195756d384442082c366b7f18cfcd44cd52831af964d105c4844fe0d2c45 (172.21.0.31): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.87
+[19/30] traffic_gen_14 89a88e1f4c0a6a3d718279c203745dd9eb95dc6ace6185a903b1f198548cb2f4 (172.20.0.15): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.254
+[20/30] traffic_gen_19 9845838e7f37819404462a75335bc73e950c6f16c54afc00ecaf7138f8b5e631 (172.20.0.20): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.254
+[20/30] victim_gen_12 c3813e1dd6c562f3ddf4ff3f5fc5a4a47eb1e5d38d2d418e6d2f6bcea44d3524 (172.21.0.13): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.87
+[21/30] traffic_gen_9 242e192e539145fa87095b45fa70e4e1a6cbf599aca1cc62c5358edb2bbd7994 (172.20.0.10): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.254
+[21/30] victim_gen_4 b14f96d1477fe717b67187b62beee35762f6a0f6c0fe0adc43c8f838d8ab07f4 (172.21.0.5): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.87
+[22/30] traffic_gen_23 7e2bcb7ece9fb3356d8817d95b2c063f56baaf57f0b22450be55e6a5f339f9b0 (172.20.0.24): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.254
+[22/30] victim_gen_26 65db01d57a0a8c53e11e35a603df3a1473944a710823c7f896b998b78cfc9cae (172.21.0.27): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.87
+[23/30] traffic_gen_25 2e7f0806029f4bf188e8f7942a748d9b94323081a4722accbc2242ca38dfefc1 (172.20.0.26): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.254
+[23/30] victim_gen_27 7fbfda65324e46f47ef615e34872ebc42fac1329f196d4a8d03738fdd988cab7 (172.21.0.28): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.87
+[24/30] traffic_gen_16 fb5d8a2b62b6ac6aa4b509a976f032cefd94471c5e1dc8d94cd1fcf436cf6e56 (172.20.0.17): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.254
+[24/30] victim_gen_23 1a0615029b45c9c614ca0591ee2e96f72bce5c8dbddde74c82102532a884ace2 (172.21.0.24): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.87
+[25/30] traffic_gen_20 a92cade38428f0b27ac6d3b33f58d4a437e0ba3102934c2d6306386c2aa0bc64 (172.20.0.21): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.254
+[25/30] victim_gen_29 d4464a04ff4801c093b2322fe5646227dff3ef81b339b99cdeefacb2ea87d4ca (172.21.0.30): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.87
+[26/30] traffic_gen_29 2db693cc4f25f06ffa509f10d53798829205ace48abd6596c074396b2ed46a24 (172.20.0.30): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.254
+[26/30] victim_gen_5 ac0031322e451ee019aef452ed2a90f8796b1c99ae0e5d987b059ebbb1d8ba22 (172.21.0.6): Persona C - Synthetic HTTPS uploads :18080 (30 MiB maximum) -> 10.0.1.87
+[27/30] traffic_gen_21 8a09646fce5e3a40413a8f56dac7abae3d0e52cdf389513081776d6375a089f1 (172.20.0.22): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.254
+[28/30] traffic_gen_6 05bd80840fc8688ce762e65279fa3145baeee66888a3fbdb24e9d3a992c072e1 (172.20.0.7): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.254
+[27/30] victim_gen_28 eb2ce6bc47707d4f79d8b1dcf32aa6e372e0a43ae4b6eb8e597b6541079df76a (172.21.0.29): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.87
+[29/30] traffic_gen_28 a49bb4c5112f50dd61a05244a886c38339b18f4243d273e9ac82248d2caf7aa3 (172.20.0.29): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.254
+[28/30] victim_gen_18 46178df302620ffbff086afe170a0f7fcfaece39fbafa78a241bf8cbd096db47 (172.21.0.19): Persona D - HTTPS burst :18080 (60 requests) -> 10.0.1.87
+[30/30] traffic_gen_8 c30ab612cd492d8380d8a838c7771cb73e5d88e3c4860bd1d0e3216497d74304 (172.20.0.9): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.254
+30 background launches accepted, not proof of successful telemetry.
+HTTPS traffic alone does not verify AMX classification.
+Logs: docker exec CONTAINER tail -n 20 /tmp/eta-persona.log
+Status: bash /home/ubuntu/eta-demo/traffic_personas.sh --status
+Stop: bash /home/ubuntu/eta-demo/traffic_personas.sh --stop (cooperative; allow 45 seconds).
+[29/30] victim_gen_22 91d8b662aadc583150e564b21315b924f339d2cb0f27e28d34da2a1b085f737c (172.21.0.23): Persona A - Benign HTTPS :18080 (30-45 second jitter) -> 10.0.1.87
+[30/30] victim_gen_3 a7d5e41203cdd2628bc3c1858c2c6f76ac25c1d752f250304b442973c8cc4cc0 (172.21.0.4): Persona B - HTTPS callbacks :18080 (5-second start cadence) -> 10.0.1.87
+30 background launches accepted, not proof of successful telemetry.
+HTTPS traffic alone does not verify AMX classification.
+Logs: docker exec CONTAINER tail -n 20 /tmp/eta-persona.log
+Status: bash /home/ubuntu/eta-demo/traffic_personas.sh --status
+Stop: bash /home/ubuntu/eta-demo/traffic_personas.sh --stop (cooperative; allow 45 seconds).
+Both launchers accepted 30 workers. Workers self-bound to ten minutes; listeners to 25 minutes.
+Inspect worker logs and fresh collector records: accepted launches are not proof of detection.
+https callbacks need >=21 captured sessions (~100s) for measured cross-session timing.
+Exfiltration still requires measured tx/rx >100 and tx_rate >3x a real prior encrypted baseline.
+No score is forced or guaranteed. Dashboard: http://127.0.0.1:8000/

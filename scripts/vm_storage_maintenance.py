@@ -81,11 +81,11 @@ def backup_daily(main_db: str | Path, pure_db: str | Path, directory: str | Path
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("check", "backup"))
-    parser.add_argument("--path", default="/var/lib/eta")
+    parser.add_argument("--path", default="/var/lib/eta-processor")
     parser.add_argument("--minimum-free-mib", type=int, default=4096)
-    parser.add_argument("--main-db", default="/var/lib/eta/eta.sqlite3")
-    parser.add_argument("--pure-db", default="/var/lib/eta/pure-live.sqlite3")
-    parser.add_argument("--backup-dir", default="/var/lib/eta/backups")
+    parser.add_argument("--main-db", default="/var/lib/eta-processor/eta.sqlite3")
+    parser.add_argument("--pure-db", default="/var/lib/eta-processor/pure-live.sqlite3")
+    parser.add_argument("--backup-dir", default="/var/lib/eta-processor/backups")
     args = parser.parse_args(argv)
     warn_disk(args.path, args.minimum_free_mib)
     if args.action == "backup":

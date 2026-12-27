@@ -5,24 +5,26 @@ After=network-online.target
 
 [Service]
 Type=simple
-User=eta
-Group=eta
-WorkingDirectory=/opt/eta
-StateDirectory=eta
-LogsDirectory=eta
+User=eta-processor
+Group=eta-processor
+WorkingDirectory=/opt/eta-processor
 UMask=0077
-Environment=ETA_DB_PATH=/var/lib/eta/eta.sqlite3
-Environment=ETA_PURE_LIVE_DB=/var/lib/eta/pure-live.sqlite3
-Environment=ETA_ENRICHMENT_DB_PATH=/var/lib/eta/enrichment.sqlite3
-Environment=ETA_CAPTURE_DB_PATH=/var/lib/eta/captures.sqlite3
+Environment=ETA_DB_PATH=/var/lib/eta-processor/eta.sqlite3
+Environment=ETA_PURE_LIVE_DB=/var/lib/eta-processor/pure-live.sqlite3
+Environment=ETA_ENRICHMENT_DB_PATH=/var/lib/eta-processor/enrichment.sqlite3
+Environment=ETA_CAPTURE_DB_PATH=/var/lib/eta-processor/captures.sqlite3
 Environment=PYTHONDONTWRITEBYTECODE=1
-EnvironmentFile=/etc/eta/processor.env
-ExecStartPre=/usr/bin/python3 /opt/eta/scripts/vm_storage_maintenance.py check --path /var/lib/eta
-ExecStart=/opt/eta/.venv/bin/python -u /opt/eta/amx_processor.py --ssh-host ${ETA_COLLECTOR_SSH_HOST} --ssh-jump ${ETA_COLLECTOR_SSH_JUMP} --ssh-key ${ETA_COLLECTOR_SSH_KEY} --ssh-known-hosts ${ETA_COLLECTOR_SSH_KNOWN_HOSTS} --interval 10 --no-triage
-Restart=on-failure
+EnvironmentFile=/etc/eta-processor/processor.env
+ExecStartPre=/opt/eta-processor/.venv/bin/python /opt/eta-processor/scripts/vm_storage_maintenance.py check --path /var/lib/eta-processor
+ExecStart=/opt/eta-processor/.venv/bin/python -u /opt/eta-processor/amx_processor.py --ssh-host ${ETA_COLLECTOR_SSH_HOST} --ssh-key ${ETA_COLLECTOR_SSH_KEY} --ssh-known-hosts ${ETA_COLLECTOR_SSH_KNOWN_HOSTS} --interval 10 --no-triage
+Restart=always
 RestartSec=10
-StandardOutput=append:/var/log/eta/processor.log
-StandardError=append:/var/log/eta/processor.log
+Nice=10
+CPUWeight=50
+MemoryMax=900M
+OOMScoreAdjust=500
+StandardOutput=append:/var/log/eta-processor/processor.log
+StandardError=append:/var/log/eta-processor/processor.log
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

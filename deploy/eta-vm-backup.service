@@ -3,13 +3,12 @@ Description=ETA daily SQLite backup and storage warning
 
 [Service]
 Type=oneshot
-User=eta
-Group=eta
-WorkingDirectory=/opt/eta
-StateDirectory=eta
+User=eta-processor
+Group=eta-processor
+WorkingDirectory=/opt/eta-processor
 UMask=0077
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/usr/bin/python3 /opt/eta/scripts/vm_storage_maintenance.py backup
+ExecStart=/opt/eta-processor/.venv/bin/python /opt/eta-processor/scripts/vm_storage_maintenance.py backup --main-db /var/lib/eta-processor/eta.sqlite3 --pure-db /var/lib/eta-processor/pure-live.sqlite3 --backup-dir /var/lib/eta-processor/backups
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

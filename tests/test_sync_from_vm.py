@@ -447,14 +447,21 @@ class MainSyncTests(unittest.TestCase):
         backup = (root / "deploy/eta-vm-backup.service").read_text()
         timer = (root / "deploy/eta-vm-backup.timer").read_text()
         rotation = (root / "deploy/eta-vm-processor.logrotate").read_text()
-        for required in ("User=eta", "Group=eta", "--interval 10 --no-triage", "Restart=on-failure",
-                         "WantedBy=multi-user.target", "vm_storage_maintenance.py check"):
+        for required in ("User=eta-processor", "Group=eta-processor", "--interval 10 --no-triage",
+                         "Restart=always", "WantedBy=multi-user.target", "vm_storage_maintenance.py check",
+                         "ExecStartPre=/opt/eta-processor/.venv/bin/python", "Nice=10", "CPUWeight=50",
+                         "MemoryMax=900M", "OOMScoreAdjust=500"):
             self.assertIn(required, processor)
-        self.assertIn("User=eta", backup)
+        self.assertNotIn("--ssh-jump", processor)
+        self.assertNotIn("ETA_COLLECTOR_SSH_JUMP", processor)
+        self.assertIn("User=eta-processor", backup)
+        self.assertIn("/var/lib/eta-processor/", backup)
         self.assertIn("vm_storage_maintenance.py backup", backup)
         self.assertIn("OnCalendar=daily", timer)
         self.assertIn("Persistent=true", timer)
         self.assertIn("rotate 7", rotation)
+        self.assertIn("/var/log/eta-processor/processor.log", rotation)
+        self.assertIn("su eta-processor eta-processor", rotation)
 
 
 if __name__ == "__main__":

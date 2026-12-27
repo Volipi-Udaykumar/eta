@@ -1,0 +1,9 @@
+/var/log/eta/processor.log {
+    daily
+    rotate 7
+    missingok
+    notifempty
+    compress
+    copytruncate
+    su eta eta
+}

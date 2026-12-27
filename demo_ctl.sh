@@ -17,6 +17,9 @@ fail() { printf '%s%s%s\n' "$RED" "$*" "$RESET" >&2; exit 1; }
 
 [[ $# == 1 && ( "$1" == start || "$1" == stop || "$1" == start-processor || "$1" == stop-processor ) ]] ||
     fail "Usage: bash $0 start|stop|start-processor|stop-processor"
+if [[ "${ETA_REMOTE_SYNC_MODE:-0}" == 1 && ( "$1" == start || "$1" == start-processor ) ]]; then
+    fail "Remote sync mode forbids starting a laptop processor or demo traffic."
+fi
 [[ ${VM_IPS[0]} == 10.0.1.87 && ${VM_IPS[1]} == 10.0.1.254 && ${#VM_IPS[@]} == 2 ]] ||
     fail "Update examples/start_demo.sh and its scope guards before changing the VM array."
 if [[ "$1" == start || "$1" == stop ]]; then

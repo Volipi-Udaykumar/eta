@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import statistics
 from collections import deque
@@ -22,6 +23,8 @@ class PureLiveStore:
     """A narrow historical projection of normalized records, not proof of live origin."""
 
     def __init__(self, path: str | Path):
+        if os.environ.get("ETA_REMOTE_SYNC_MODE", "0") == "1":
+            raise PermissionError("Remote sync mode reserves projection writes for VM synchronization")
         resolved = Path(path).expanduser().resolve()
         self.path = str(resolved)
         resolved.parent.mkdir(parents=True, exist_ok=True)

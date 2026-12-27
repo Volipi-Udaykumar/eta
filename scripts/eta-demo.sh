@@ -168,6 +168,10 @@ show_status() {
     echo "Dashboard: $URL/"
     [[ -z "${FRESH_SINCE:-}" ]] || echo "Main-store data since: $ETA_LIVE_AFTER_UTC (UTC); database: $ETA_DB_PATH"
     for name in api processor; do
+        if [[ "$name" == processor && "${ETA_REMOTE_SYNC_MODE:-0}" == 1 ]]; then
+            echo "processor: remote (not verified locally)"
+            continue
+        fi
         if pid="$(managed_pid "$name")"; then
             echo "$name: running (PID $pid; ownership verified)"
         else
@@ -194,7 +198,9 @@ show_status() {
     else
         echo "API readiness: unavailable."
     fi
-    "$PYTHON" "$ROOT/eta_processor_runtime.py" status || return "$?"
+    if [[ "${ETA_REMOTE_SYNC_MODE:-0}" != 1 ]]; then
+        "$PYTHON" "$ROOT/eta_processor_runtime.py" status || return "$?"
+    fi
     show_live_health
     echo "Logs: $STATE/api.log and $STATE/processor.log"
     echo "UI: open $URL/; stored live metadata loads automatically without a token."
@@ -235,12 +241,14 @@ else:
             if checked.utcoffset() is None:
                 raise ValueError("poll time has no timezone")
             age = (datetime.now(timezone.utc) - checked).total_seconds()
-            status = "stale" if age < 0 or age > max(health[3] * 2, 60) else "succeeded" if health[2] else "FAILED"
+            freshness_limit = 120 if os.environ.get("ETA_REMOTE_SYNC_MODE") == "1" else 60
+            status = "stale" if age < 0 or age > max(health[3] * 2, freshness_limit) else "succeeded" if health[2] else "FAILED"
         except (TypeError, ValueError) as exc:
             status = f"invalid health timestamp or interval: {exc}"
         print(f"Collector poll: {status}; checked {health[0]}; last success {health[1] or 'never'}")
         if owner and owner[2] == health[0]:
-            print(f"Health writer: instance {owner[0]}; PID {owner[1]}; updated {owner[2]}")
+            scope = "Remote health writer (not locally verified)" if os.environ.get("ETA_REMOTE_SYNC_MODE") == "1" else "Health writer"
+            print(f"{scope}: instance {owner[0]}; PID {owner[1]}; updated {owner[2]}")
             if owner[3] == "CONNECTIVITY_FAILED":
                 print("Collector: CONNECTIVITY_FAILED; lab VPN/routing requires network administrator remediation.")
 PY
@@ -277,6 +285,11 @@ start_all() {
         echo "API readiness failed; inspect $STATE/api.log." >&2
         [[ "$started_api" == 0 ]] || stop_process api
         return 1
+    fi
+    if [[ "${ETA_REMOTE_SYNC_MODE:-0}" == 1 ]]; then
+        echo "Remote sync mode: laptop processor will not be started."
+        show_status
+        return
     fi
     if managed_pid processor >/dev/null; then show_status; return; else
         rc=$?

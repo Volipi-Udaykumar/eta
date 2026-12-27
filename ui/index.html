@@ -75,6 +75,7 @@
                 <div id="api-auth-status" class="text-xs text-gray-400">Metadata API: connecting</div>
                 <div id="processor-status" class="text-xs text-gray-400">Processor: unknown</div>
                 <div id="poller-status" class="text-xs text-gray-400">Collector poll: unknown</div>
+                <div id="sync-status" role="status" class="text-xs text-gray-400">VM sync: not configured</div>
                 <div id="record-freshness-status" class="text-xs text-gray-400">Last live receipt: unknown</div>
                 <div id="status-indicator" role="status" aria-live="polite" class="text-xs text-gray-400 bg-gray-800 px-3 py-1 rounded-full border border-gray-700">Loading stored live metadata...</div>
             </div>
@@ -555,7 +556,8 @@
 
         async function apiFetch(url, options = {}) {
             const localRead = (url.startsWith('/api/local/flows?') || url.startsWith('/api/local/hosts/') ||
-                url.startsWith('/api/local/pure-live?') || url.startsWith('/api/local/fingerprint-analysis?')) &&
+                url.startsWith('/api/local/pure-live?') || url.startsWith('/api/local/fingerprint-analysis?') ||
+                url === '/api/local/sync-status') &&
                 (!options.method || options.method === 'GET');
             if (!localRead && readOnlyMode) {
                 throw new Error('Read-only mode refuses write actions.');
@@ -620,6 +622,23 @@
             label.title = '';
             setText('processor-status', 'Processor: unknown');
             setText('record-freshness-status', 'Last live receipt: unknown');
+        }
+
+        async function loadSyncStatus() {
+            const label = byId('sync-status');
+            try {
+                const sync = await apiFetch('/api/local/sync-status');
+                label.classList.remove('text-gray-400', 'text-red-400', 'text-green-400');
+                label.classList.add(sync.status === 'current' ? 'text-green-400' :
+                    sync.status === 'stale' ? 'text-red-400' : 'text-gray-400');
+                label.textContent = sync.last_synced_at ?
+                    `VM sync: ${sync.status.toUpperCase()} · ${sync.last_synced_at} · lag ${sync.lag_seconds == null ? 'unknown' : Math.floor(sync.lag_seconds) + 's'}` :
+                    `VM sync: ${sync.status.replace('_', ' ')}`;
+            } catch {
+                label.classList.remove('text-red-400', 'text-green-400');
+                label.classList.add('text-gray-400');
+                label.textContent = 'VM sync: unavailable';
+            }
         }
 
         function addCell(row, value) {
@@ -1021,6 +1040,7 @@
         }
 
         setInterval(() => {
+            if (!document.hidden) loadSyncStatus();
             if (!document.hidden) loadPureLive();
             if (!document.hidden && !chatPending && !precryptPending && !telemetryPending &&
                 !captureId && !stageOneReportId && !demoChatContext) loadInventory(true);
@@ -1395,6 +1415,7 @@
             }
         }
         resetLiveView();
+        loadSyncStatus();
         restoreLiveSession();
     </script>
 </body>

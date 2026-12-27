@@ -486,6 +486,9 @@ def main():
         parser.error("Provide --spool or all four --ssh-* options")
     logging.basicConfig(level=logging.INFO, format="%(asctime)sZ %(levelname)s:%(name)s:%(message)s")
     logging.Formatter.converter = time.gmtime
+    if os.environ.get("ETA_REMOTE_SYNC_MODE", "0") == "1":
+        LOG.error("Remote sync mode forbids a laptop processor")
+        return 1
     try:
         with ProcessorLock(database_path()) as owner:
             previous_database = os.environ.get("ETA_DB_PATH")

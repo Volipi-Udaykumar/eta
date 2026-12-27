@@ -1,0 +1,10 @@
+[Unit]
+Description=Run ETA SQLite backup daily
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=eta-vm-backup.service
+
+[Install]
+WantedBy=timers.target

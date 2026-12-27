@@ -17,6 +17,10 @@ case "${1:-}" in
         exec "$root/.venv/bin/python" -u main.py
         ;;
     processor)
+        if [[ "${ETA_REMOTE_SYNC_MODE:-0}" == 1 ]]; then
+            echo "Remote sync mode forbids a laptop processor." >&2
+            exit 1
+        fi
         collector="${ETA_COLLECTOR_SSH_HOST:-ubuntu@192.168.89.148}"
         jump="${ETA_COLLECTOR_SSH_JUMP:-ubuntu@10.115.202.208}"
         key="${ETA_COLLECTOR_SSH_KEY:-$HOME/Documents/keys/openstack-230.pem}"

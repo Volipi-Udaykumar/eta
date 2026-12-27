@@ -225,6 +225,34 @@ def pure_live_metadata(response: Response, limit: int = Query(default=100, ge=1,
         "health": None}
 
 
+def sync_status(db, now: datetime) -> dict:
+    missing = {"status": "not_configured", "last_synced_at": None, "lag_seconds": None,
+               "newest_received_at": None}
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vm_sync_state'").fetchone():
+        return missing
+    row = db.execute("SELECT last_success_at,newest_received_at FROM vm_sync_state WHERE id=1").fetchone()
+    if row is None:
+        return missing
+    try:
+        last_sync = datetime.fromisoformat(row["last_success_at"])
+        if last_sync.utcoffset() is None:
+            raise ValueError("Naive sync timestamp")
+        lag = (now - last_sync).total_seconds()
+    except (TypeError, ValueError):
+        return {**missing, "status": "unknown"}
+    if lag < 0:
+        return {**missing, "status": "unknown", "last_synced_at": row["last_success_at"]}
+    return {"status": "stale" if lag > 300 else "current", "last_synced_at": row["last_success_at"],
+            "lag_seconds": lag, "newest_received_at": row["newest_received_at"]}
+
+
+@router.get("/api/local/sync-status", dependencies=[Depends(require_local_metadata)])
+def local_sync_status(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    with get_service().store.connect() as db:
+        return sync_status(db, utc_now())
+
+
 @router.get("/api/local/pure-live/history", dependencies=[Depends(require_local_metadata)])
 def historical_projection_metadata(response: Response, limit: int = Query(default=100, ge=1, le=200),
                        destination_port: int | None = Query(default=None, ge=1, le=65535)):
@@ -569,7 +597,9 @@ def live_health(db, end: datetime) -> tuple[str | None, dict]:
     if health is not None:
         checked_at = datetime.fromisoformat(health["checked_at"])
         age = (end - checked_at).total_seconds()
-        status = ("stale" if age < 0 or age > max(health["interval_seconds"] * 2, 60)
+        remote_mode = os.environ.get("ETA_REMOTE_SYNC_MODE", "0") == "1"
+        freshness_limit = max(health["interval_seconds"] * 2, 120 if remote_mode else 60)
+        status = ("stale" if age < 0 or age > freshness_limit
                   else "reachable" if health["successful"] else "error")
         messages = {
             "reachable": "The last processor poll succeeded; receiver delivery is not verified.",
@@ -586,14 +616,18 @@ def live_health(db, end: datetime) -> tuple[str | None, dict]:
             owner = db.execute("SELECT * FROM processor_owner_health WHERE id=1").fetchone()
             if owner is not None and owner["checked_at"] == health["checked_at"]:
                 poller["failure_code"] = owner["failure_code"]
-                database = db.execute("PRAGMA database_list").fetchone()["file"]
-                current_owner = lock_owner(database)
-                held = current_owner is not None and current_owner.get("instance_id") == owner["instance_id"]
-                poller["processor"] = {
-                    "status": "running" if held else "unknown" if current_owner else "not_running",
-                    "pid": owner["pid"],
-                    "updated_at": owner["checked_at"],
-                }
+                if remote_mode:
+                    poller["processor"] = {"status": "remote_unverified", "pid": owner["pid"],
+                                           "updated_at": owner["checked_at"]}
+                else:
+                    database = db.execute("PRAGMA database_list").fetchone()["file"]
+                    current_owner = lock_owner(database)
+                    held = current_owner is not None and current_owner.get("instance_id") == owner["instance_id"]
+                    poller["processor"] = {
+                        "status": "running" if held else "unknown" if current_owner else "not_running",
+                        "pid": owner["pid"],
+                        "updated_at": owner["checked_at"],
+                    }
                 if owner["failure_code"] == "CONNECTIVITY_FAILED":
                     poller["message"] = (
                         "Collector connection failed; lab VPN/routing/connectivity requires "

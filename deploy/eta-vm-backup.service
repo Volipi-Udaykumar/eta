@@ -1,0 +1,16 @@
+[Unit]
+Description=ETA daily SQLite backup and storage warning
+
+[Service]
+Type=oneshot
+User=eta
+Group=eta
+WorkingDirectory=/opt/eta
+StateDirectory=eta
+UMask=0077
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/eta/scripts/vm_storage_maintenance.py backup
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true

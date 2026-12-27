@@ -14,7 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from amx_processor import RemoteSpool, main, make_dispatch, normalize_record, poll_loop, poll_window, triage_host
+from amx_processor import RemoteSpool, main, make_dispatch, normalize_record, poll_loop, poll_window, run_processor, triage_host
 from amx_receiver import FlowSpooler
 from eta_behavior import build_facts
 from eta_engine import AnalysisLimitError, IngestConflict, MetadataBatch, MetadataRecord, Store, _session_flows, analyze
@@ -232,6 +232,34 @@ class ProcessorTests(unittest.TestCase):
         spool = RemoteSpool("ubuntu@192.168.89.148", "ubuntu@jump", "key", "known")
         self.assertIn("StrictHostKeyChecking=yes", spool.command)
         self.assertIn("UserKnownHostsFile=known", spool.command)
+        self.assertIn("ProxyCommand=", " ".join(spool.command))
+
+    def test_collector_direct_connection_omits_proxy_but_keeps_strict_checking(self):
+        spool = RemoteSpool("ubuntu@192.168.89.148", None, "key", "known")
+        command = " ".join(spool.command)
+        self.assertIn("StrictHostKeyChecking=yes", command)
+        self.assertIn("UserKnownHostsFile=known", command)
+        self.assertNotIn("ProxyCommand=", command)
+        self.assertIn("sudo -A -u eta-amx /usr/bin/python3 /opt/eta-amx/amx_spool_cli.py", command)
+
+    def test_parser_accepts_direct_collector_and_rejects_partial_ssh_args(self):
+        args = SimpleNamespace(
+            pure_live_db=None, spool=None, ssh_host="ubuntu@192.168.89.148", ssh_jump=None,
+            ssh_key="key", ssh_known_hosts="known", once=True, interval=30, workers=2,
+        )
+        remote = (args.ssh_host, args.ssh_jump, args.ssh_key, args.ssh_known_hosts)
+        owner = Mock(database=Path("health.sqlite3"))
+        with patch("amx_processor.RemoteSpool") as remote_spool, \
+                patch("amx_processor.live_scope", return_value=({}, [])), \
+                patch("amx_processor.poll_loop", return_value=0):
+            remote_spool.return_value.active_window.return_value = (0, [])
+            self.assertEqual(run_processor(args, remote, owner), 0)
+        remote_spool.assert_called_once_with("ubuntu@192.168.89.148", None, "key", "known")
+
+        with patch("sys.argv", ["amx_processor.py", "--ssh-host", "collector", "--ssh-key", "key"]), \
+                patch("sys.stderr"):
+            with self.assertRaises(SystemExit):
+                main()
 
     def test_remote_errors_are_actionable_and_do_not_expose_subprocess_details(self):
         secret = "sentinel-collector-secret"

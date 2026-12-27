@@ -152,18 +152,24 @@ def normalize_record(body):
 
 class RemoteSpool:
     def __init__(self, host, jump, key, known_hosts):
-        if not all(re.fullmatch(r"[a-zA-Z0-9._@:-]+", value) for value in (host, jump)):
+        if not re.fullmatch(r"[a-zA-Z0-9._@:-]+", host):
             raise ValueError("invalid SSH host")
+        if jump is not None and not re.fullmatch(r"[a-zA-Z0-9._@:-]+", jump):
+            raise ValueError("invalid SSH jump host")
         if host.rsplit("@", 1)[-1] == "10.0.1.175":
             raise ValueError("stale collector address 10.0.1.175; configure the current collector")
-        proxy = "ssh -i {} -o BatchMode=yes -o StrictHostKeyChecking=yes -W %h:%p {}".format(
-            shlex.quote(key), shlex.quote(jump))
         self.command = [
             "ssh", "-i", key, "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
             "-o", "StrictHostKeyChecking=yes", "-o", "UserKnownHostsFile=" + known_hosts,
-            "-o", "ProxyCommand=" + proxy, host,
-            "sudo -A -u eta-amx /usr/bin/python3 /opt/eta-amx/amx_spool_cli.py",
         ]
+        if jump is not None:
+            proxy = "ssh -i {} -o BatchMode=yes -o StrictHostKeyChecking=yes -W %h:%p {}".format(
+                shlex.quote(key), shlex.quote(jump))
+            self.command.extend(["-o", "ProxyCommand=" + proxy])
+        self.command.extend([
+            host,
+            "sudo -A -u eta-amx /usr/bin/python3 /opt/eta-amx/amx_spool_cli.py",
+        ])
 
     def request(self, payload):
         try:
@@ -481,9 +487,14 @@ def main():
     args = parser.parse_args()
     if not math.isfinite(args.interval) or args.interval <= 0:
         parser.error("--interval must be positive")
+    ssh_values = (args.ssh_host, args.ssh_key, args.ssh_known_hosts)
     remote = (args.ssh_host, args.ssh_jump, args.ssh_key, args.ssh_known_hosts)
-    if bool(args.spool) == any(remote) or (any(remote) and not all(remote)):
-        parser.error("Provide --spool or all four --ssh-* options")
+    if bool(args.spool) and any(remote):
+        parser.error("Provide --spool or the SSH collector options")
+    if any(ssh_values) and not all(ssh_values):
+        parser.error("Provide --ssh-host, --ssh-key, and --ssh-known-hosts together")
+    if not args.spool and not all(ssh_values):
+        parser.error("Provide --spool or --ssh-host/--ssh-key/--ssh-known-hosts")
     logging.basicConfig(level=logging.INFO, format="%(asctime)sZ %(levelname)s:%(name)s:%(message)s")
     logging.Formatter.converter = time.gmtime
     if os.environ.get("ETA_REMOTE_SYNC_MODE", "0") == "1":
@@ -519,7 +530,8 @@ def run_processor(args, remote, owner):
                 "these lab assumptions remain unverified")
     LOG.warning("AMX freshness and replay-resistant provenance are unverified; legacy trusted "
                 "and pure-live labels do not establish either property")
-    spool = RemoteSpool(*remote) if all(remote) else FlowSpooler(args.spool)
+    ssh_values = (args.ssh_host, args.ssh_key, args.ssh_known_hosts)
+    spool = RemoteSpool(*remote) if all(ssh_values) else FlowSpooler(args.spool)
     store = get_service().store
     pure_live_store = None
     if args.pure_live_db:

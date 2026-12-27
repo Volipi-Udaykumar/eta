@@ -450,11 +450,13 @@ class MainSyncTests(unittest.TestCase):
         for required in ("User=eta-processor", "Group=eta-processor", "--interval 10 --no-triage",
                          "Restart=always", "WantedBy=multi-user.target", "vm_storage_maintenance.py check",
                          "ExecStartPre=/opt/eta-processor/.venv/bin/python", "Nice=10", "CPUWeight=50",
-                         "MemoryMax=900M", "OOMScoreAdjust=500"):
+                         "MemoryMax=900M", "OOMScoreAdjust=500", "StateDirectory=eta-processor",
+                         "LogsDirectory=eta-processor"):
             self.assertIn(required, processor)
         self.assertNotIn("--ssh-jump", processor)
         self.assertNotIn("ETA_COLLECTOR_SSH_JUMP", processor)
         self.assertIn("User=eta-processor", backup)
+        self.assertIn("StateDirectory=eta-processor", backup)
         self.assertIn("/var/lib/eta-processor/", backup)
         self.assertIn("vm_storage_maintenance.py backup", backup)
         self.assertIn("OnCalendar=daily", timer)

@@ -8,6 +8,8 @@ Type=simple
 User=eta-processor
 Group=eta-processor
 WorkingDirectory=/opt/eta-processor
+StateDirectory=eta-processor
+LogsDirectory=eta-processor
 UMask=0077
 Environment=ETA_DB_PATH=/var/lib/eta-processor/eta.sqlite3
 Environment=ETA_PURE_LIVE_DB=/var/lib/eta-processor/pure-live.sqlite3

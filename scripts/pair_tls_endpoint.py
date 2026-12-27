@@ -155,9 +155,11 @@ class TLSHandler(BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         remaining = size
+        random_response = self.headers.get("X-ETA-Random-Response") == "1"
         chunk = b"x" * 65536
         while remaining:
-            part = chunk[:min(remaining, len(chunk))]
+            length = min(remaining, len(chunk))
+            part = os.urandom(length) if random_response else chunk[:length]
             self.wfile.write(part)
             remaining -= len(part)
         self.close_connection = True

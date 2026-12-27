@@ -1132,8 +1132,9 @@ twenty measured intervals, and scheduling is not a promise of exact wire timing.
 #### Verified TLS pair test
 
 The pair test uses existing `traffic_gen_1..10` and `victim_gen_1..10`
-containers. Copy `scripts/pair_tls_endpoint.py` and
-`scripts/pair_tls_supervisor.py` with `scp` to a private directory on each
+containers. Copy `scripts/pair_tls_endpoint.py`,
+`scripts/pair_tls_supervisor.py`, `scripts/pair_tls_profiles.py`, and
+`scripts/lab_metadata_test_server.py` with `scp` to a private directory on each
 host, together with a lab CA certificate and matching server certificate and
 key. Keep all private keys outside the repository. No container installation,
 restart, or network reconfiguration is required.
@@ -1160,8 +1161,30 @@ Start the `victim` role with its own local state directory and verify both
 statuses report two ready services per pair before the scheduled start. For
 the five-minute run, use `--pairs 10 --duration 300 --interval 10 --count 0`
 and a sufficiently large `--max-seconds` to include the startup delay. The
-hard supervisor limit is 30 minutes. Services remain available after a
+hard supervisor limit is eight hours. Services remain available after a
 count-limited client run until stopped or the supervisor limit expires.
+
+For mixed long runs, select `--profile short` (70-minute baseline, 30-minute
+test) or `--profile long` (375-minute baseline, 60-minute test). Both hosts
+must use `--pairs 10`, the same `--seed`, and the same `--start-at`, at least
+60 seconds in the future. Allow time for startup, the profile, up to 40
+seconds for in-flight requests, and five seconds for cleanup within
+`--max-seconds`. For example, with a start three minutes away, use
+`--profile short --pairs 10 --seed 42 --max-seconds 6300`; the long profile
+can use `--max-seconds 28800`. Use a fresh state directory on each host.
+
+Profiles use TCP ports 18201–18210 and a DNS responder on each host's
+`10.0.1.x` address, UDP port 53. They do not alter firewall or resolver
+settings. Each container namespace probes the other host's responder and its
+forwarder before the scheduled start; a busy, blocked, or mismatched service
+stops the run. Before each DNS query, a non-DNS identity probe is sent from
+the host address, not the container. The responder answers `example.com` names
+locally and does not recurse. A missing or failed peer prevents traffic from starting. Per-attempt
+application-byte counts and results are in `attempts.jsonl`; planned windows
+are in `labels.json`. Use `--summary --state /private/path/run` for attempted
+and succeeded counts by container and phase, including after a run stops.
+The DNS counts are DNS message bytes; the HTTPS counts are HTTP body bytes,
+not wire or AMX counters.
 
 Every TCP listener sets `TCP_MAXSEG=1200` before listening. The host
 forwarders accept only the opposite host, relay encrypted bytes unchanged,

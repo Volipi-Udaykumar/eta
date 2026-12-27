@@ -91,17 +91,17 @@ class PairSupervisorTests(unittest.TestCase):
         self.assertEqual(worker.policy.failed, 1)
         record.assert_called_once()
 
-    def test_dry_run_rejects_more_than_30_minutes(self):
+    def test_dry_run_rejects_more_than_eight_hours(self):
         command = [
             sys.executable, str(ROOT / "scripts/pair_tls_supervisor.py"), "--dry-run",
             "--state", "/tmp/unused-pair-test", "--role", "traffic",
             "--ca", "/tmp/ca", "--cert", "/tmp/cert", "--key", "/tmp/key",
         ]
-        valid = subprocess.run(command + ["--max-seconds", "1800"],
+        valid = subprocess.run(command + ["--max-seconds", "28800"],
                                capture_output=True, text=True, timeout=5)
         self.assertEqual(valid.returncode, 0)
-        self.assertEqual(json.loads(valid.stdout)["max_seconds"], 1800)
-        invalid = subprocess.run(command + ["--max-seconds", "1801"],
+        self.assertEqual(json.loads(valid.stdout)["max_seconds"], 28800)
+        invalid = subprocess.run(command + ["--max-seconds", "28801"],
                                  capture_output=True, text=True, timeout=5)
         self.assertNotEqual(invalid.returncode, 0)
 

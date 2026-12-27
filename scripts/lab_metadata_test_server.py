@@ -5,6 +5,7 @@ import argparse
 import datetime
 import ipaddress
 import json
+import signal
 import socket
 import socketserver
 import ssl
@@ -24,7 +25,7 @@ def log_event(client, kind, result, name=None):
                       "name": name, "result": result}, sort_keys=True), flush=True)
 
 
-def dns_response(packet):
+def dns_response(packet, extra_zone=None, answer_address=ANSWER):
     if len(packet) < 12:
         raise ValueError("short DNS header")
     ident, flags, questions, answers, authority, additional = struct.unpack("!6H", packet[:12])
@@ -51,7 +52,11 @@ def dns_response(packet):
     question = packet[12:offset + 4]
     name = ".".join(labels)
     valid = name in {"ok{}.{}".format(number, ZONE) for number in range(1, 9)}
-    if name == ZONE or name.endswith("." + ZONE):
+    extra_valid = extra_zone is not None and (name == extra_zone or name.endswith("." + extra_zone))
+    if extra_valid:
+        valid = True
+        code = 0
+    elif name == ZONE or name.endswith("." + ZONE):
         code = 0 if valid else 3
     else:
         code = 5
@@ -59,14 +64,15 @@ def dns_response(packet):
     response_flags = 0x8000 | (flags & 0x0100) | code
     header = struct.pack("!6H", ident, response_flags, 1, int(has_answer), 0, 0)
     answer = (struct.pack("!HHHIH4s", 0xC00C, 1, 1, 60, 4,
-                          socket.inet_aton(ANSWER)) if has_answer else b"")
+                          socket.inet_aton(answer_address)) if has_answer else b"")
     result = {0: "NOERROR", 3: "NXDOMAIN", 5: "REFUSED"}[code]
     return header + question + answer, name, query_type, result
 
 
 class Limits:
-    def __init__(self, client, maximum, per_second):
+    def __init__(self, client, maximum, per_second, peer_subnet=None):
         self.client = str(ipaddress.ip_address(client))
+        self.peer_subnet = ipaddress.ip_network(peer_subnet) if peer_subnet else None
         self.maximum = maximum
         self.per_second = per_second
         self.count = 0
@@ -77,7 +83,8 @@ class Limits:
         self.stop = threading.Event()
 
     def accept(self, client, kind):
-        if client[0] != self.client:
+        if client[0] != self.client and (
+                self.peer_subnet is None or ipaddress.ip_address(client[0]) not in self.peer_subnet):
             log_event(client, kind, "REJECTED_CLIENT")
             return False
         with self.lock:
@@ -157,6 +164,9 @@ class ThreadedUDPServer(socketserver.ThreadingMixIn, socketserver.UDPServer):
 
     def __init__(self, address, limits):
         self.limits = limits
+        self.extra_zone = ""
+        self.answer_address = ANSWER
+        self.probe_token = b""
         socketserver.UDPServer.__init__(self, address, DNSHandler)
 
 
@@ -166,8 +176,15 @@ class DNSHandler(socketserver.BaseRequestHandler):
             return
         try:
             packet, sock = self.request
+            token = getattr(self.server, "probe_token", None)
+            if token and packet == token:
+                sock.sendto(token, self.client_address)
+                log_event(self.client_address, "DNS_PROBE", "OK")
+                return
             try:
-                response, name, query_type, result = dns_response(packet)
+                response, name, query_type, result = dns_response(
+                    packet, getattr(self.server, "extra_zone", None),
+                    getattr(self.server, "answer_address", ANSWER))
             except (ValueError, UnicodeError, struct.error):
                 log_event(self.client_address, "DNS", "MALFORMED")
                 return
@@ -183,16 +200,45 @@ def main():
     parser.add_argument("--tls-port", type=int, default=18080)
     parser.add_argument("--dns-port", type=int, default=53)
     parser.add_argument("--client", required=True)
-    parser.add_argument("--cert", required=True)
-    parser.add_argument("--key", required=True)
+    parser.add_argument("--cert")
+    parser.add_argument("--key")
     parser.add_argument("--max-requests", type=int, default=50)
     parser.add_argument("--per-second", type=int, default=10)
     parser.add_argument("--max-seconds", type=int, default=900)
+    parser.add_argument("--dns-only", action="store_true")
+    parser.add_argument("--peer-subnet")
+    parser.add_argument("--probe-token")
+    parser.add_argument("--parent", type=int)
     args = parser.parse_args()
     if (not 1 <= args.tls_port <= 65535 or not 1 <= args.dns_port <= 65535
-            or not 1 <= args.max_requests <= 100 or not 1 <= args.per_second <= 20
-            or not 1 <= args.max_seconds <= 900):
+            or not 1 <= args.max_requests <= (1000000 if args.dns_only else 100)
+            or not 1 <= args.per_second <= (100 if args.dns_only else 20)
+            or not 1 <= args.max_seconds <= (28800 if args.dns_only else 900)):
         parser.error("ports or bounded limits are out of range")
+    if args.dns_only:
+        if not args.parent or not args.peer_subnet or not args.probe_token:
+            parser.error("DNS-only mode requires parent, peer subnet, and probe token")
+        from pair_tls_endpoint import parent_death_guard
+        limits = Limits(args.client, args.max_requests, args.per_second, args.peer_subnet)
+        signal.signal(signal.SIGTERM, lambda *_: limits.stop.set())
+        signal.signal(signal.SIGINT, lambda *_: limits.stop.set())
+        parent_death_guard(args.parent)
+        with ThreadedUDPServer((str(ipaddress.ip_address(args.bind)), args.dns_port), limits) as dns:
+            dns.extra_zone = "example.com"
+            dns.answer_address = args.bind
+            dns.probe_token = args.probe_token.encode("ascii")
+            thread = threading.Thread(target=dns.serve_forever, kwargs={"poll_interval": 0.1})
+            thread.start()
+            print(json.dumps({"event": "listening", "mode": "dns",
+                              "address": [args.bind, args.dns_port]}), flush=True)
+            try:
+                limits.stop.wait(args.max_seconds)
+            finally:
+                dns.shutdown()
+                thread.join(timeout=5)
+        return 0
+    if not args.cert or not args.key:
+        parser.error("TLS mode requires certificate and key")
     limits = Limits(args.client, args.max_requests, args.per_second)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     if hasattr(ssl, "TLSVersion"):

@@ -1129,6 +1129,56 @@ twenty measured intervals, and scheduling is not a promise of exact wire timing.
 
 ### Bidirectional lab: isolated victim containers
 
+#### Verified TLS pair test
+
+The pair test uses existing `traffic_gen_1..10` and `victim_gen_1..10`
+containers. Copy `scripts/pair_tls_endpoint.py` and
+`scripts/pair_tls_supervisor.py` with `scp` to a private directory on each
+host, together with a lab CA certificate and matching server certificate and
+key. Keep all private keys outside the repository. No container installation,
+restart, or network reconfiguration is required.
+
+Run one supervisor per host as root. The roles are `traffic` on `10.0.1.87`
+and `victim` on `10.0.1.254`; use a new state directory on each host and the
+same future Unix timestamp for `--start-at`. Replace the paths and timestamp
+below with the deployed values:
+
+```bash
+sudo -A python3 /path/to/pair_tls_supervisor.py --dry-run --role traffic \
+  --state /private/path/run --pairs 1 --duration 120 --max-seconds 300 \
+  --start-at START_EPOCH --interval 1 --count 10 \
+  --ca /private/path/lab-ca.crt --cert /private/path/server.crt --key /private/path/server.key
+sudo -A python3 /path/to/pair_tls_supervisor.py --start --role traffic \
+  --state /private/path/run --pairs 1 --duration 120 --max-seconds 300 \
+  --start-at START_EPOCH --interval 1 --count 10 \
+  --ca /private/path/lab-ca.crt --cert /private/path/server.crt --key /private/path/server.key
+sudo -A python3 /path/to/pair_tls_supervisor.py --status --state /private/path/run
+sudo -A python3 /path/to/pair_tls_supervisor.py --stop --state /private/path/run
+```
+
+Start the `victim` role with its own local state directory and verify both
+statuses report two ready services per pair before the scheduled start. For
+the five-minute run, use `--pairs 10 --duration 300 --interval 10 --count 0`
+and a sufficiently large `--max-seconds` to include the startup delay. The
+hard supervisor limit is 30 minutes. Services remain available after a
+count-limited client run until stopped or the supervisor limit expires.
+
+Every TCP listener sets `TCP_MAXSEG=1200` before listening. The host
+forwarders accept only the opposite host, relay encrypted bytes unchanged,
+and connect to the corresponding container namespace. Clients verify the
+lab CA and use SNI; odd-numbered pairs use TLS 1.3 and even-numbered pairs
+use TLS 1.2. A supervisor stops on five consecutive failures or a failure
+rate above 2%; the latter also applies to small samples. It terminates its
+children when stopped, and its container-curl watchdog closes the client if
+the supervisor disconnects.
+
+`events.jsonl` and `services.log` in each state directory contain client and
+server ground truth and per-container-interface flow counters. These counters
+are not bridge counters; offloads can still affect packet-level accounting.
+Compare matching directional AMX records with the endpoint observations, and
+report bridge-gateway sources separately. HTTP body sizes alone are not wire
+byte counts. The scripts do not change FM filters or processor settings.
+
 #### Encrypted demo launch on the current lab
 
 The workstation wrapper [start_demo.sh](examples/start_demo.sh) copies the

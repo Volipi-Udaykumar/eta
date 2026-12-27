@@ -620,31 +620,31 @@ def test_analyze_opt_in_preserves_all_protected_python_outputs(store, monkeypatc
         assert db.execute("SELECT count(*) FROM investigations").fetchone()[0] == 0
 
 
-    def test_analyze_explicit_current_flows_remain_authoritative_but_include_dns(store, monkeypatch):
-        ingest(store, [record(f"mature-{i}", START - timedelta(days=3 - i), tx_bytes=size)
-                 for i, size in enumerate((100, 200, 300))])
-        ingest(store, [record("selected", START, tx_bytes=2_000_000, ja3_hash="c" * 32)],
-            exporter="selected")
-        ingest(store, [record("not-selected", START + timedelta(seconds=40), tx_bytes=9_000_000)],
-            exporter="not-selected")
-        ingest(store, [dns_record("dns", START + timedelta(seconds=20))], exporter="dns-current")
-        current, _ = read_rows(store)
-        selected = [flow for flow in current if flow.exporter_id == "selected"]
-        before = deepcopy(selected)
-        default = analyze(store, HOST, "demo", START, END, current_flows=selected)
-        monkeypatch.setenv("ETA_HUNT_OBSERVATION", "1")
-        monkeypatch.setenv("ETA_HUNT_MIN_HISTORY", "3")
-        monkeypatch.setenv("ETA_HUNT_MIN_GAPS", "2")
-        monkeypatch.setenv("ETA_HUNT_ROLLING_MIN_SAMPLES", "2")
-        actual = analyze(store, HOST, "demo", START, END, current_flows=selected)
-        assert actual.model_dump(exclude={"hunt_observations"}) == default.model_dump(exclude={"hunt_observations"})
-        assert actual.total_records == 1
-        transfer = one(actual.hunt_observations, "data_exfiltration")
-        assert transfer["supporting_evidence_ids"]["current"] == [selected[0].evidence_id]
-        assert transfer["observed"]["tx_bytes"] == 2_000_000
-        dns = one(actual.hunt_observations, "dga")
-        assert dns["evidence_confidence"]["current_sessions"] == 1
-        assert selected == before
+def test_analyze_explicit_current_flows_remain_authoritative_but_include_dns(store, monkeypatch):
+    ingest(store, [record(f"mature-{i}", START - timedelta(days=3 - i), tx_bytes=size)
+             for i, size in enumerate((100, 200, 300))])
+    ingest(store, [record("selected", START, tx_bytes=2_000_000, ja3_hash="c" * 32)],
+        exporter="selected")
+    ingest(store, [record("not-selected", START + timedelta(seconds=40), tx_bytes=9_000_000)],
+        exporter="not-selected")
+    ingest(store, [dns_record("dns", START + timedelta(seconds=20))], exporter="dns-current")
+    current, _ = read_rows(store)
+    selected = [flow for flow in current if flow.exporter_id == "selected"]
+    before = deepcopy(selected)
+    default = analyze(store, HOST, "demo", START, END, current_flows=selected)
+    monkeypatch.setenv("ETA_HUNT_OBSERVATION", "1")
+    monkeypatch.setenv("ETA_HUNT_MIN_HISTORY", "3")
+    monkeypatch.setenv("ETA_HUNT_MIN_GAPS", "2")
+    monkeypatch.setenv("ETA_HUNT_ROLLING_MIN_SAMPLES", "2")
+    actual = analyze(store, HOST, "demo", START, END, current_flows=selected)
+    assert actual.model_dump(exclude={"hunt_observations"}) == default.model_dump(exclude={"hunt_observations"})
+    assert actual.total_records == 1
+    transfer = one(actual.hunt_observations, "data_exfiltration")
+    assert transfer["supporting_evidence_ids"]["current"] == [selected[0].evidence_id]
+    assert transfer["observed"]["tx_bytes"] == 2_000_000
+    dns = one(actual.hunt_observations, "dga")
+    assert dns["evidence_confidence"]["current_sessions"] == 1
+    assert selected == before
 
 
 def test_assess_window_never_passes_top_level_hunt_fields_to_model(monkeypatch):

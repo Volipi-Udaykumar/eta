@@ -2354,6 +2354,7 @@ All `/api/v2` routes require the bearer token:
 |---|---|
 | `POST /api/v2/metadata` | Receive normalized metadata; return accepted/duplicate counts |
 | `POST /api/v2/analysis` | Math, baseline, evidence, and limitations; no LLM or report write |
+| `GET /api/v2/hunt-observations?ip_address=192.0.2.10` | Opt-in hunt findings (`ETA_HUNT_OBSERVATION=1`), available in read-only mode; see `docs/ETA_HUNT_OBSERVATION.md` |
 | `POST /api/v2/investigate` | Persist an LLM behavioral assessment (default), or math-only report |
 | `GET /api/v2/investigations?limit=20` | Recent persisted reports (limit 1–100) |
 | `GET /api/v2/investigations/{id}` | Retrieve a saved evidence snapshot |

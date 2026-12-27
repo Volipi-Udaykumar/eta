@@ -7,14 +7,19 @@ import os
 import re
 import secrets
 from collections.abc import Callable
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from openai import APIConnectionError, APITimeoutError, OpenAIError
+from pydantic import ValidationError
 
-from eta_engine import Analysis, AnalysisLimitError, IngestConflict, MetadataBatch, Playbook, retrieve_playbooks
+from eta_engine import (
+    Analysis, AnalysisLimitError, IngestConflict, MetadataBatch, Playbook, SourceKind, retrieve_playbooks,
+)
+from eta_hunt import summarize
 from eta_behavior import BehaviorAnalysisError
 from eta_prediction import PredictionError
 from langchain_core.exceptions import OutputParserException
@@ -95,6 +100,32 @@ def make_router(
             return service.context(request)
         except AnalysisLimitError as exc:
             raise HTTPException(413, str(exc)) from exc
+
+    @router.get("/hunt-observations")
+    def hunt_observations(
+        ip_address: str, source_kind: SourceKind = "live",
+        window_minutes: Annotated[int, Query(ge=1, le=1440)] = 60,
+        as_of: datetime | None = None, service: HunterService = Depends(provider),
+    ):
+        """Read-only hunt findings, separate from verdicts; no model call or saved report."""
+        try:
+            request = InvestigationRequest(ip_address=ip_address, source_kind=source_kind,
+                                           window_minutes=window_minutes, as_of=as_of, use_llm=False)
+        except ValidationError as exc:
+            raise HTTPException(422, "A valid IP address and timezone-aware as_of are required.") from exc
+        if os.environ.get("ETA_HUNT_OBSERVATION", "0") != "1":
+            return {"enabled": False, "ip_address": request.ip_address, "source_kind": source_kind,
+                    "detectors": []}
+        try:
+            result = service.context(request)
+        except AnalysisLimitError as exc:
+            raise HTTPException(413, str(exc)) from exc
+        return {
+            "enabled": True, "ip_address": result.ip_address, "source_kind": result.source_kind,
+            "window_start": result.window_start, "window_end": result.window_end,
+            "analysis_status": result.status, "severity_affected": False,
+            "detectors": summarize(result.hunt_observations),
+        }
 
     @router.get("/investigations", response_model=list[InvestigationReport])
     def history(

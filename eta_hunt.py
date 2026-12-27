@@ -14,6 +14,8 @@ from dataclasses import asdict, dataclass
 from datetime import timedelta
 from time import monotonic
 
+from eta_public_suffix import SuffixListError, load_suffix_list
+
 
 DETECTORS = (
     "c2_beaconing", "data_exfiltration", "low_slow_exfiltration", "multi_stage",
@@ -120,7 +122,12 @@ def service(flow):
 
 
 def result(name, scope, current, history, start, end, thresholds, observed=None,
-           flag=False, reason=None, gate=None):
+           flag=False, reason=None, gate=None, integrity=None):
+    """Build one finding.
+
+    `gate` withholds a verdict because the source is not trusted; `integrity`
+    and `reason` mean the measurement itself cannot be relied on.
+    """
     limitations = ["Observation mode: does not change severity or authorize containment.",
                    "Activity span does not prove complete telemetry coverage.",
                    "AMX counter delta semantics and clock accuracy require independent verification."]
@@ -128,10 +135,15 @@ def result(name, scope, current, history, start, end, thresholds, observed=None,
         limitations.append(reason)
     if gate:
         limitations.append(gate)
-    unavailable = gate or reason
+    if integrity and integrity != gate:
+        limitations.append(integrity)
+    unavailable = gate or integrity or reason
     return {"detector": name, "scope": scope, "mode": "observation",
             "status": "NOT_EVALUATED" if unavailable else "SUSPICIOUS_INDICATOR" if flag else "NO_INDICATOR",
             "reason": unavailable or "evaluated", "observed": observed,
+            # Arithmetic only: a gated finding stays NOT_EVALUATED even when true.
+            "threshold_exceeded": None if reason or integrity or observed is None else bool(flag),
+            "measurement_reason": integrity or reason,
             "historical_baseline": {"window_start": start.isoformat(), "window_end": end.isoformat(),
                                     "session_count": len(history)},
             "threshold": thresholds, "model_version": "eta-hunt-v1",
@@ -165,11 +177,12 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
         return [result(n, {}, [], [], history_start, start, {}, reason="raw_record_limit_exceeded") for n in DETECTORS]
     if any(f.source_kind == "live" for f in [*current, *history]):
         gate = gate or "collector_missing_replay_resistant_provenance"
+    integrity = None
     # Reject conflicts before deduplication; never count duplicate records as sessions.
     seen = {}
     for f in [*current, *history]:
         if f.evidence_id in seen and seen[f.evidence_id] != f:
-            gate = gate or "conflicting_duplicate_evidence"
+            integrity = integrity or "conflicting_duplicate_evidence"
         seen[f.evidence_id] = f
     current = list({f.evidence_id: f for f in current}.values())
     ids = {f.evidence_id for f in current}
@@ -182,7 +195,7 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
                and history_start <= f.record.started_at and f.record.ended_at < start
                and f.record.simulated_enrichment is None]
     if any(f.record.started_at < start or f.record.ended_at > end for f in current):
-        gate = gate or "current_window_crossing_or_future_record"
+        integrity = integrity or "current_window_crossing_or_future_record"
     # DNS strings are per-record context, not additive encrypted sessions. Keep
     # distinct query observations after evidence deduplication rather than
     # collapsing all UDP updates to the latest query in a session.
@@ -191,7 +204,7 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
     current = _session_flows([f for f in current if not f.record.is_dns], preserve_invalid=True) + current_dns
     history = _session_flows([f for f in history if not f.record.is_dns], preserve_invalid=True) + historical_dns
     if any(f.session_error for f in [*current, *history]):
-        gate = gate or "invalid_or_overlapping_session_intervals"
+        integrity = integrity or "invalid_or_overlapping_session_intervals"
     # Reject the whole observation before building repeated evidence-reference
     # lists; never truncate history or silently publish a partial hunt result.
     encrypted_current = [f for f in current if f.record.eta_eligible and not f.record.is_dns]
@@ -199,7 +212,7 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
                          + 4 * len({f.record.src_ip for f in current}))
     if expected_findings > c.max_findings:
         return [result(n, {}, [], [], history_start, start, {"max_findings": c.max_findings},
-                       reason="finding_budget_exceeded", gate=gate) for n in DETECTORS]
+                       reason="finding_budget_exceeded", gate=gate, integrity=integrity) for n in DETECTORS]
     output = []
     groups = defaultdict(list)
     for f in current:
@@ -210,7 +223,7 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
         scope = dict(zip(("source_ip", "destination_ip", "destination_port", "protocol", "application"), key))
         missing = "insufficient_service_history" if len(prior) < c.min_history else None
         encryption = "unverified_encryption" if any(not f.record.encrypted for f in flows) else None
-        local_gate = gate or encryption
+        unreliable = integrity or encryption
         p = periodic(flows, c.min_gaps)
         hp = periodic(prior, c.min_gaps)
         change = (abs(p["mean_gap_seconds"] / hp["mean_gap_seconds"] - 1)
@@ -223,8 +236,8 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
                              {"min_gaps": c.min_gaps, "max_cv": c.beacon_cv,
                               "historical_relative_change": c.periodicity_relative_change},
                              {**p, "historical_periodicity": hp, "relative_gap_change": change},
-                             beacon, beacon_reason, local_gate))
-        transfer_flags = []
+                             beacon, beacon_reason, gate, unreliable))
+        transfer_flags, transfer_reasons = [], []
         for f in flows:
             r = f.record
             share = r.tx_bytes / (r.tx_bytes + r.rx_bytes) if r.tx_bytes + r.rx_bytes else None
@@ -232,12 +245,13 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
             flagged = (not why and share is not None and share >= c.outbound_share and r.tx_bytes >= c.min_tx_bytes
                        and r.tx_rate is not None and r.tx_rate >= c.min_tx_rate and z["robust_z"] >= c.robust_z)
             transfer_flags.append((f, bool(flagged)))
+            transfer_reasons.append(why)
             output.append(result("data_exfiltration", scope, [f], prior, history_start, start,
                                  {"min_tx_bytes": c.min_tx_bytes, "min_rate": c.min_tx_rate,
                                   "outbound_share": c.outbound_share, "robust_z": c.robust_z},
                                  {"tx_bytes": r.tx_bytes, "outbound_share": share,
                                   "tx_rate": r.tx_rate, "tx_comparison": z}, bool(flagged),
-                                 why or ("duration_unavailable" if r.duration is None else None), local_gate))
+                                 why or ("duration_unavailable" if r.duration is None else None), gate, unreliable))
         rolling = {}
         for minutes in (5, 60):
             width = timedelta(minutes=minutes)
@@ -251,11 +265,14 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
             selected = [f for f in flows if end - width <= f.record.started_at and f.record.ended_at <= end]
             value = sum(f.record.tx_bytes for f in selected) if selected and start <= end - width else None
             rolling[str(minutes)], _ = robust(value, [sum(f.record.tx_bytes for f in rs) for rs in samples.values()], c.rolling_min_samples)
+            # An empty interval may be idle or uncaptured; report it, never score it as zero.
+            rolling[str(minutes)].update(occupied_windows=len(samples),
+                                         possible_windows=int((start - history_start) // width))
         rolling_reason = missing or ("rolling_windows_unavailable_or_zero_mad" if any(v["robust_z"] is None for v in rolling.values()) else None)
         output.append(result("low_slow_exfiltration", scope, flows, prior, history_start, start,
                              {"minutes": [5, 60], "robust_z": c.robust_z, "min_windows": c.rolling_min_samples},
                              rolling, bool(not rolling_reason and all(v["robust_z"] >= c.robust_z for v in rolling.values())),
-                             rolling_reason, local_gate))
+                             rolling_reason, gate, unreliable))
         correlated = []
         for f, abnormal in transfer_flags:
             before = [other for other in flows if other.record.ended_at <= f.record.started_at
@@ -265,8 +282,9 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
                 correlated.append(f.evidence_id)
         output.append(result("multi_stage", scope, flows, prior, history_start, start,
                              {"max_followup_seconds": c.correlation_seconds}, {"transfer_evidence_ids": correlated},
-                             bool(correlated), beacon_reason or ("transfer_comparison_unavailable" if not any(flag for _, flag in transfer_flags)
-                             and any(o["reason"] == "zero_mad" for o in output if o["detector"] == "data_exfiltration") else None), local_gate))
+                             bool(correlated), beacon_reason or ("transfer_comparison_unavailable"
+                             if not any(flag for _, flag in transfer_flags) and "zero_mad" in transfer_reasons else None),
+                             gate, unreliable))
         pairs = {(f.record.ja3_hash, f.record.ja3s_hash) for f in prior if f.record.ja3_hash and f.record.ja3s_hash}
         known_ja3 = {f.record.ja3_hash for f in prior if f.record.ja3_hash}
         known_ja3s = {f.record.ja3s_hash for f in prior if f.record.ja3s_hash}
@@ -287,7 +305,7 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
                               "novel_ja3": new_ja3 if known_ja3 else None, "novel_ja3s": new_ja3s if known_ja3s else None,
                               "historical_pairs": sorted(pairs), "historical_issuers": sorted(issuers)},
                              bool(pairs and new_pairs or known_ja3 and new_ja3 or known_ja3s and new_ja3s or issuers and changed),
-                             missing or (None if comparable else "missing_comparable_tls_metadata"), local_gate))
+                             missing or (None if comparable else "missing_comparable_tls_metadata"), gate, unreliable))
         for f in flows:
             r = f.record
             imbalance = max(r.tx_bytes, r.rx_bytes) / (r.tx_bytes + r.rx_bytes) if r.tx_bytes + r.rx_bytes else None
@@ -295,11 +313,16 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
                                  {"min_duration_seconds": c.tunnel_seconds, "directional_share": c.tunnel_imbalance},
                                  {"duration_seconds": r.duration, "directional_share": imbalance},
                                  bool(r.duration is not None and r.duration >= c.tunnel_seconds and imbalance is not None and imbalance >= c.tunnel_imbalance),
-                                 missing or ("duration_unavailable" if r.duration is None else None), local_gate))
+                                 missing or ("duration_unavailable" if r.duration is None else None), gate, unreliable))
+    try:
+        suffixes = load_suffix_list()
+    except SuffixListError:
+        suffixes = None
+    psl_version = suffixes.version if suffixes else None
     for host in sorted({f.record.src_ip for f in current}):
         flows = [f for f in current if f.record.src_ip == host and f.record.eta_eligible and not f.record.is_dns]
         prior = [f for f in history if f.record.src_ip == host and f.record.eta_eligible and not f.record.is_dns]
-        host_gate = gate or ("unverified_encryption" if any(not f.record.encrypted for f in flows) else None)
+        unreliable = integrity or ("unverified_encryption" if any(not f.record.encrypted for f in flows) else None)
         missing = ("missing_encrypted_current_observations" if not flows else
                "insufficient_host_history" if len(prior) < c.min_history else None)
         scope = {"source_ip": host, "context": "encrypted"}
@@ -310,52 +333,50 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
                              {"distinct_ip_count": len(ips), "distinct_port_count": len(ports),
                               "historical_distinct_ip_count": len({f.record.dst_ip for f in prior}),
                               "historical_distinct_port_count": len({f.record.dst_port for f in prior})},
-                             len(ips) >= c.destination_ips or len(ports) >= c.destination_ports, missing, host_gate))
+                             len(ips) >= c.destination_ips or len(ports) >= c.destination_ports, missing, gate, unreliable))
         known = {(f.record.application, f.record.dst_port, f.record.protocol) for f in prior if f.record.application}
         novel = sorted({(f.record.application, f.record.dst_port, f.record.protocol) for f in flows
                         if f.record.application and (f.record.application, f.record.dst_port, f.record.protocol) not in known})
         output.append(result("unusual_application_port", scope, flows, prior, history_start, start,
                              {"novel_application_port_protocol": True}, {"novel_services": novel, "historical_services": sorted(known)},
-                             bool(novel), missing or ("missing_application_metadata" if not known or any(not f.record.application for f in flows) else None), host_gate))
+                             bool(novel), missing or ("missing_application_metadata" if not known or any(not f.record.application for f in flows) else None), gate, unreliable))
         dns = [f for f in current if f.record.src_ip == host and f.record.is_dns]
         prior_dns = [f for f in history if f.record.src_ip == host and f.record.is_dns]
         dns_scope = {"source_ip": host, "context": "dns_only_not_encrypted_verdict"}
         labels, domains, unknown_suffix = [], set(), False
-        # No online PSL downloads: only explicit common suffixes are supported.
-        suffixes = {"com", "net", "org", "io", "edu", "gov", "uk", "de", "test"}
-        multipart = {"co.uk", "org.uk", "com.au", "co.jp"}
         for f in dns:
             query = f.record.dns_query_name
-            if not query:
+            if not query or suffixes is None:
                 continue
-            parts = query.rstrip(".").casefold().split(".")
-            if len(parts) < 2 or any(not p or len(p) > 63 for p in parts):
+            # A hosting suffix queried by itself (github.io) is still a registered domain.
+            domain = suffixes.registrable_domain(query) or suffixes.registrable_domain(query, private=False)
+            if domain is None:
                 unknown_suffix = True
                 continue
-            suffix_size = 2 if ".".join(parts[-2:]) in multipart else 1
-            if suffix_size == 1 and parts[-1] not in suffixes or len(parts) <= suffix_size:
-                unknown_suffix = True
-                continue
-            domains.add(".".join(parts[-suffix_size - 1:]))
-            labels.append(parts[0])
+            domains.add(domain)
+            labels.append(query.casefold().split(".")[0])
         codes = [str(f.record.dns_reply_code).upper() for f in dns if f.record.dns_reply_code is not None]
         nx = sum(code in {"3", "NXDOMAIN"} for code in codes) / len(codes) if codes else None
         max_entropy = max((entropy(label) for label in labels), default=None)
         max_length = max(map(len, labels), default=None)
         dns_reason = "insufficient_dns_history" if len(prior_dns) < c.min_history else None
-        if len(labels) != len(dns):
+        if suffixes is None:
+            dns_reason = dns_reason or "public_suffix_list_unavailable"
+        elif len(labels) != len(dns):
             dns_reason = dns_reason or "missing_query_or_unsupported_public_suffix"
         output.append(result("dns_tunneling", dns_scope, dns, prior_dns, history_start, start,
-                             {"entropy": c.dns_entropy, "label_length": c.dns_label_length, "unique_labels": c.dns_unique_labels},
+                             {"entropy": c.dns_entropy, "label_length": c.dns_label_length, "unique_labels": c.dns_unique_labels,
+                              "public_suffix_list": psl_version},
                              {"max_label_entropy": max_entropy, "max_label_length": max_length, "unique_label_count": len(set(labels)),
                               "unique_labels_per_minute": len(set(labels)) / ((end - start).total_seconds() / 60) if end > start else None},
-                             bool(max_entropy is not None and max_entropy >= c.dns_entropy and max_length >= c.dns_label_length and len(set(labels)) >= c.dns_unique_labels), dns_reason, gate))
+                             bool(max_entropy is not None and max_entropy >= c.dns_entropy and max_length >= c.dns_label_length and len(set(labels)) >= c.dns_unique_labels), dns_reason, gate, integrity))
         output.append(result("dga", dns_scope, dns, prior_dns, history_start, start,
-                             {"entropy": c.dns_entropy, "distinct_registrable_domains": c.dga_domains, "nxdomain_share": c.nxdomain_share},
+                             {"entropy": c.dns_entropy, "distinct_registrable_domains": c.dga_domains, "nxdomain_share": c.nxdomain_share,
+                              "public_suffix_list": psl_version},
                              {"max_label_entropy": max_entropy, "distinct_registrable_domains": len(domains), "nxdomain_share": nx},
                              bool(max_entropy is not None and max_entropy >= c.dns_entropy and len(domains) >= c.dga_domains and nx is not None and nx >= c.nxdomain_share),
                              dns_reason or ("missing_dns_reply_codes" if len(codes) != len(dns) else None)
-                             or ("unsupported_public_suffix" if unknown_suffix else None), gate))
+                             or ("unsupported_public_suffix" if unknown_suffix else None), gate, integrity))
     return output
 
 
@@ -376,3 +397,31 @@ def observe(store, ip, kind, start, end, current, host_status, config=None):
     except AnalysisLimitError:
         return [result(n, {"source_ip": ip}, [], [], left, start, asdict(c),
                        reason="history_limit_or_deadline_exceeded", gate=gate) for n in DETECTORS]
+
+
+MAX_PUBLISHED_EVIDENCE = 50
+
+
+def summarize(observations):
+    """Condense findings for display. Counts are findings, not hosts or attacks."""
+    summary = []
+    for name in DETECTORS:
+        items = [item for item in observations if item["detector"] == name]
+        matches = []
+        for item in items:
+            if item["threshold_exceeded"] is not True:
+                continue
+            evidence = item["supporting_evidence_ids"]
+            matches.append({**item, "supporting_evidence_ids": {
+                key: ids[:MAX_PUBLISHED_EVIDENCE] for key, ids in evidence.items()},
+                "evidence_ids_truncated": any(len(ids) > MAX_PUBLISHED_EVIDENCE for ids in evidence.values())})
+        summary.append({
+            "detector": name, "findings": len(items),
+            "status_counts": dict(sorted(Counter(item["status"] for item in items).items())),
+            "reason_counts": dict(sorted(Counter(item["reason"] for item in items).items())),
+            "unmeasured_reason_counts": dict(sorted(Counter(
+                item["measurement_reason"] for item in items if item["measurement_reason"]).items())),
+            "measured": sum(item["threshold_exceeded"] is not None for item in items),
+            "threshold_exceeded": len(matches), "matches": matches,
+        })
+    return summary

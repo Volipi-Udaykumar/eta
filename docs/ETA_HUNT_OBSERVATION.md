@@ -14,12 +14,37 @@ trust, not replay-resistant authentication. No schema changes are made here.
 
 `ETA_HUNT_OBSERVATION=1` enables `Analysis.hunt_observations`; it defaults off.
 The independent `eta_hunt.py` module reuses `Store.flows` and `_session_flows`.
-Observations are returned from scoring but are not added to signals, severity,
+Observations are returned from scoring and the read endpoint below but are not added to signals, severity,
 combined facts, production dashboards, processor triage or AI prompts. The
 existing `eta_service` context calls the same scoring path. No new persistence
 or deployment is performed. `eta_prediction` remains explanation-only with
 its existing allowlist, 6,000-byte context budget, 12-observation budget and
 `--no-triage` behavior. Existing protected window indicators are untouched.
+
+### Reading findings
+
+`GET /api/v2/hunt-observations?ip_address=<source IP>` returns findings through
+the bearer-token API and works in read-only mode. Optional parameters are
+`source_kind` (default `live`), `window_minutes` (1-1440, default 60) and a
+timezone-aware `as_of`. It saves no report and calls no model. With the flag off
+it returns `"enabled": false` without running an analysis. Set
+`ETA_HUNT_OBSERVATION=1` in the API process, not only in the processor.
+
+Each detector entry has status and reason counts, `measured`,
+`threshold_exceeded`, `unmeasured_reason_counts`, and full findings under
+`matches`, with at most 50 current and 50 historical evidence IDs each.
+
+`threshold_exceeded` on a finding is arithmetic, not a verdict:
+
+* `true`/`false`: the inputs were usable and did/did not meet the thresholds.
+* `null`: not measurable; `measurement_reason` says why (missing features or
+  history, conflicting duplicates, overlapping sessions, window-crossing
+  records, unverified encryption).
+
+Live findings keep `status: NOT_EVALUATED` whichever value it has.
+
+The live dashboard does not show findings: it deliberately withholds host
+analysis while collector provenance is unverified.
 
 ## Detectors and configuration
 
@@ -67,6 +92,17 @@ direct synthetic evaluator can exercise DNS logic without manufacturing an
 encrypted verdict. Familiar TLS fingerprints never override transfer/cadence
 observations. No payload decryption or network request is used.
 
+## Public Suffix List
+
+`eta_public_suffix.py` reads the bundled `public_suffix_list.dat`, an unmodified
+copy (MPL 2.0) from https://github.com/publicsuffix/list at commit
+`fb7b2f6c14cfb03225337305b59adbc9a0fadc1e` (2026-12-23). It covers registry and
+private hosting suffixes and internationalized names. Nothing is downloaded at
+run time. To update, replace the file or point `ETA_HUNT_PSL_PATH` at a local
+copy; changes are picked up without a restart. DNS findings record the list's
+hash in `threshold.public_suffix_list`. A missing or malformed list makes only
+the DNS detectors abstain. Unlisted suffixes (such as internal zones) abstain.
+
 ## Remaining production limitations
 
 * All live hunt results remain `NOT_EVALUATED`: `trusted_amx` is not authenticated
@@ -78,16 +114,17 @@ observations. No payload decryption or network request is used.
 * Complete-window evidence, stable workload identity, counter semantics, event
   clocks and late delivery are not independently certified by this repository.
 * Low/slow comparisons use occupied, contained intervals; they do not establish
-  uninterrupted five-minute/hour capture. Missing/incomplete intervals may bias
+  uninterrupted five-minute/hour capture. `occupied_windows` and
+  `possible_windows` report how sparse the history was; an empty window may be
+  idle or uncaptured, so it is never scored as zero. Missing/incomplete intervals may bias
   a baseline. Cross-boundary counters are excluded, never estimated.
-* Domain registration uses an explicit conservative offline suffix subset, not
-  a full PSL: com/net/org/io/edu/gov/uk/de/test and co.uk/org.uk/com.au/co.jp.
-  Unsupported suffixes abstain. Private suffixes and delegated variants require
-  a maintained offline PSL adapter before production DGA conclusions.
+* The bundled suffix list ages; refresh it periodically. DGA entropy is measured on
+  the first label of the query, not on the registrable label.
 * DNS fingerprints/entropy are heuristics; DNS may be missing when encrypted
   resolution is used. NXDOMAIN requires observed exporter response codes.
 * The existing AMX normalization requires directional byte counters; unobserved
-  counters cannot yet be represented as SQL NULL. No schema migration is made.
+  counters cannot yet be represented as SQL NULL. Records without them are
+  rejected by the processor (raw records stay in the spool), never stored as zero.
 * Legacy records without AMX session identity can only support synthetic tests;
   no live readiness assertion is derived from them.
 * No accuracy percentage, calibrated confidence, deployment or live traffic

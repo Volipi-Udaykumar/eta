@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 from pair_tls_endpoint import parent_death_guard
-from pair_tls_profiles import Attempt, CLEANUP_SECONDS, MAX_SECONDS, PROFILES, labels, schedule
+from pair_tls_profiles import Attempt, CLEANUP_SECONDS, DAY_MAX_SECONDS, MAX_SECONDS, PROFILES, labels, schedule
 
 
 HOSTS = {
@@ -39,7 +39,8 @@ def now() -> str:
 
 
 class FailurePolicy:
-    def __init__(self) -> None:
+    def __init__(self, day: bool = False) -> None:
+        self.day = day
         self.total = 0
         self.failed = 0
         self.consecutive = 0
@@ -48,6 +49,9 @@ class FailurePolicy:
         self.total += 1
         self.failed += int(not success)
         self.consecutive = 0 if success else self.consecutive + 1
+        if self.day:
+            return self.consecutive >= 150 or (
+                self.total >= 1000 and self.failed * 100 > self.total * 10)
         return self.consecutive >= 5 or self.failed * 100 > self.total * 2
 
 
@@ -187,7 +191,7 @@ class Supervisor:
         self.command_log = self.state / "commands.log"
         self.stop = threading.Event()
         self.lock = threading.Lock()
-        self.policy = FailurePolicy()
+        self.policy = FailurePolicy(getattr(args, "profile", None) == "day")
         self.children: list[subprocess.Popen] = []
         self.child_commands: dict[subprocess.Popen, tuple[str, str]] = {}
         self.client_processes: set[subprocess.Popen] = set()
@@ -448,6 +452,9 @@ class Supervisor:
             elapsed = time.monotonic() - self.start_monotonic
             baseline, test = PROFILES[self.args.profile]
             if elapsed >= baseline + test or (event.phase == "baseline" and elapsed >= baseline):
+                if self.args.profile == "day":
+                    self.record("event_skipped", pair=n, offset=event.offset)
+                    continue
                 self.reason = "scheduled event missed its phase"
                 self.record("supervisor_error", error=self.reason)
                 self.stop.set()
@@ -696,8 +703,9 @@ def main() -> None:
         return
     if args.profile:
         args.duration = sum(PROFILES[args.profile])
-    if (args.role is None or not 1 <= args.pairs <= 10 or not 1 <= args.duration <= MAX_SECONDS
-            or not CLEANUP_SECONDS < args.max_seconds <= MAX_SECONDS
+    limit = DAY_MAX_SECONDS if args.profile == "day" else MAX_SECONDS
+    if (args.role is None or not 1 <= args.pairs <= 10 or not 1 <= args.duration <= limit
+            or not CLEANUP_SECONDS < args.max_seconds <= limit
             or args.duration + CLEANUP_SECONDS > args.max_seconds
             or args.interval < 1 or args.count < 0 or not args.ca or not args.cert or not args.key):
         parser.error("invalid role, limits, cadence, or TLS files")

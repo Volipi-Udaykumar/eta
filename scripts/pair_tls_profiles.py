@@ -7,8 +7,10 @@ import string
 from dataclasses import dataclass
 
 
-PROFILES = {"short": (70 * 60, 30 * 60), "long": (375 * 60, 60 * 60)}
+PROFILES = {"short": (70 * 60, 30 * 60), "long": (375 * 60, 60 * 60),
+            "day": (87300, 3600)}
 MAX_SECONDS = 8 * 60 * 60
+DAY_MAX_SECONDS = 27 * 60 * 60
 CLEANUP_SECONDS = 5
 
 

@@ -213,7 +213,7 @@ def main():
     if (not 1 <= args.tls_port <= 65535 or not 1 <= args.dns_port <= 65535
             or not 1 <= args.max_requests <= (1000000 if args.dns_only else 100)
             or not 1 <= args.per_second <= (100 if args.dns_only else 20)
-            or not 1 <= args.max_seconds <= (28800 if args.dns_only else 900)):
+            or not 1 <= args.max_seconds <= (97200 if args.dns_only else 900)):
         parser.error("ports or bounded limits are out of range")
     if args.dns_only:
         if not args.parent or not args.peer_subnet or not args.probe_token:

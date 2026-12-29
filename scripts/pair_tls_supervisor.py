@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 from pair_tls_endpoint import parent_death_guard
-from pair_tls_profiles import Attempt, CLEANUP_SECONDS, DAY_MAX_SECONDS, MAX_SECONDS, PROFILES, labels, schedule
+from pair_tls_profiles import Attempt, CLEANUP_SECONDS, DAY_MAX_SECONDS, MAX_SECONDS, PROFILES, UNATTENDED, labels, schedule
 
 
 HOSTS = {
@@ -58,7 +58,7 @@ class FailurePolicy:
 def curl_command(container: str, remote: str, port: int, version: str,
                  size: int, method: str, ca_pem: str, pid: int, ca_path: str,
                  container_curl: bool, upload: int | None = None,
-                 cipher_change: bool = False) -> list[str]:
+                 cipher_change: bool = False, ciphers: str = "") -> list[str]:
     curl = [
         "curl", "-q", "--http1.1", "--proto", "=https", "--noproxy", "*",
         "--cacert", "/proc/self/fd/3" if container_curl else ca_path,
@@ -70,8 +70,8 @@ def curl_command(container: str, remote: str, port: int, version: str,
                        "%{size_request} %{local_ip} %{local_port} %{remote_ip} %{remote_port}",
         "--header", f"X-ETA-Response-Size: {size}",
     ]
-    if cipher_change:
-        curl.extend(["--tls13-ciphers", "TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384"])
+    if cipher_change or ciphers:
+        curl.extend(["--tls13-ciphers", ciphers or "TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384"])
     if upload is not None:
         curl.extend(["--header", "X-ETA-Random-Response: 1"])
     path = "/"
@@ -191,7 +191,7 @@ class Supervisor:
         self.command_log = self.state / "commands.log"
         self.stop = threading.Event()
         self.lock = threading.Lock()
-        self.policy = FailurePolicy(getattr(args, "profile", None) == "day")
+        self.policy = FailurePolicy(getattr(args, "profile", None) in UNATTENDED)
         self.children: list[subprocess.Popen] = []
         self.child_commands: dict[subprocess.Popen, tuple[str, str]] = {}
         self.client_processes: set[subprocess.Popen] = set()
@@ -309,12 +309,13 @@ class Supervisor:
         version = "1.3" if n % 2 else "1.2"
         size = plan.reply if plan else SIZES[(attempt - 1) % len(SIZES)]
         method = "POST" if plan or attempt % 4 == 0 else "GET"
-        port = (18200 if plan else 18100) + n
+        port = 18200 + (plan.service or n) if plan else 18100 + n
         pid, container_curl = self.containers[n]
         cmd = curl_command(container, self.host["remote"], port, version, size, method,
                            self.ca_pem, pid, self.args.ca, container_curl,
                            plan.upload if plan else None,
-                           bool(plan and plan.behaviour == "cipher-change"))
+                           bool(plan and plan.behaviour == "cipher-change"),
+                           plan.ciphers if plan else "")
         command_name = "docker exec curl" if container_curl else "namespace host curl"
         started = now()
         try:
@@ -452,7 +453,7 @@ class Supervisor:
             elapsed = time.monotonic() - self.start_monotonic
             baseline, test = PROFILES[self.args.profile]
             if elapsed >= baseline + test or (event.phase == "baseline" and elapsed >= baseline):
-                if self.args.profile == "day":
+                if self.args.profile in UNATTENDED:
                     self.record("event_skipped", pair=n, offset=event.offset)
                     continue
                 self.reason = "scheduled event missed its phase"
@@ -464,7 +465,7 @@ class Supervisor:
                 success = self.run_dns(n, event) if event.kind == "dns" else self.run_client(n, index, event)
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 self.record_attempt(f'{self.host["prefix"]}_{n}', event,
-                                    53 if event.kind == "dns" else 18200 + n,
+                                    53 if event.kind == "dns" else 18200 + (event.service or n),
                                     False, None, None, f"{type(exc).__name__}: {exc}", started)
                 success = False
             if self.stop.is_set() or self.apply_result(success):
@@ -703,7 +704,7 @@ def main() -> None:
         return
     if args.profile:
         args.duration = sum(PROFILES[args.profile])
-    limit = DAY_MAX_SECONDS if args.profile == "day" else MAX_SECONDS
+    limit = DAY_MAX_SECONDS if args.profile in UNATTENDED else MAX_SECONDS
     if (args.role is None or not 1 <= args.pairs <= 10 or not 1 <= args.duration <= limit
             or not CLEANUP_SECONDS < args.max_seconds <= limit
             or args.duration + CLEANUP_SECONDS > args.max_seconds

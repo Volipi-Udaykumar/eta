@@ -8,7 +8,8 @@ from dataclasses import dataclass
 
 
 PROFILES = {"short": (70 * 60, 30 * 60), "long": (375 * 60, 60 * 60),
-            "day": (87300, 3600)}
+            "day": (87300, 3600), "hard": (6 * 3600, 3 * 3600)}
+UNATTENDED = {"day", "hard"}  # overnight profiles: longer limit, a missed event is logged and skipped
 MAX_SECONDS = 8 * 60 * 60
 DAY_MAX_SECONDS = 27 * 60 * 60
 CLEANUP_SECONDS = 5
@@ -23,9 +24,105 @@ class Attempt:
     upload: int = 0
     reply: int = 0
     name: str = ""
+    service: int = 0  # destination pair; 0 means the same pair
+    ciphers: str = ""
+
+
+# What each container does in the "hard" profile, fixed before the run. Expected is the detector that
+# should alert; harmless rows must not alert. Nothing here is tuned to what the detectors can do.
+HARD = {
+    ("traffic", 1): ("beacon-5", "attack", "c2_beaconing", "60 s beacon, timing varies 5% either way"),
+    ("traffic", 2): ("beacon-10", "attack", "c2_beaconing", "60 s beacon, timing varies 10% either way"),
+    ("traffic", 3): ("beacon-20", "attack", "c2_beaconing", "60 s beacon, timing varies 20% either way"),
+    ("traffic", 4): ("beacon-new", "attack", "c2_beaconing", "exact 60 s beacon to a new destination"),
+    ("traffic", 5): ("beacon-slow", "attack", "c2_beaconing", "exact beacon every 5 minutes"),
+    ("traffic", 6): ("upload-2mb", "attack", "data_exfiltration", "three 2 MB uploads an hour"),
+    ("traffic", 7): ("upload-split", "attack", "data_exfiltration", "ten 600 KB uploads an hour"),
+    ("traffic", 8): ("upload-slow", "attack", "low_slow_exfiltration", "every upload 3 times larger"),
+    ("traffic", 9): ("ja3-few", "attack", "tls_fingerprint", "new TLS software, 5 sessions an hour"),
+    ("traffic", 10): ("upload-busy", "attack", "data_exfiltration", "5 MB uploads hidden in a busy host"),
+    ("victim", 1): ("dns-short", "attack", "dns_tunneling", "40 random 20-character names an hour"),
+    ("victim", 2): ("dns-slow", "attack", "dns_tunneling", "12 random 35-character names an hour"),
+    ("victim", 3): ("dns-strong", "attack", "dns_tunneling", "40 random 35-character names an hour"),
+    ("victim", 4): ("health-check", "harmless", "", "monitoring check every 60 s"),
+    ("victim", 5): ("software-update", "harmless", "", "TLS software updated"),
+    ("victim", 6): ("backup", "harmless", "", "three 5 MB backups every hour, also before"),
+    ("victim", 7): ("cdn-names", "harmless", "", "40 random CDN names every hour, also before"),
+    ("victim", 8): ("downloads", "harmless", "", "5 MB downloads"),
+    ("victim", 9): ("normal", "harmless", "", "normal traffic"),
+    ("victim", 10): ("many-services", "harmless", "", "normal traffic to four services"),
+}
+
+
+def hard_schedule(seed: int, role: str, pair: int) -> tuple[list[Attempt], list[Attempt]]:
+    baseline, test = PROFILES["hard"]
+    duration = baseline + test
+    case = HARD[role, pair][0]
+    rng = random.Random(f"hard:{seed}:{role}:{pair}")
+    tls: list[Attempt] = []
+    dns: list[Attempt] = []
+    other = pair % 10 + 1
+
+    def add(offset: float, behaviour: str, upload: int, reply: int, service: int = 0, ciphers: str = "") -> None:
+        phase = "baseline" if offset < baseline else "test"
+        tls.append(Attempt(int(offset), phase, behaviour, "tls", upload, reply, service=service, ciphers=ciphers))
+
+    low, high = (12, 26) if case == "upload-busy" else (45, 120)
+    offset = rng.randint(low, high)
+    while offset < duration:
+        testing = offset >= baseline
+        upload = rng.randint(500, 5000) * (3 if case == "upload-slow" and testing else 1)
+        ciphers = "TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256" if case == "software-update" and testing else ""
+        service = rng.choice((0, other, other % 10 + 1, (other + 1) % 10 + 1)) if case == "many-services" else 0
+        add(offset, case if testing and case in ("upload-slow", "software-update") else "normal", upload, rng.randint(2048, 40960), service, ciphers)
+        offset += rng.randint(low, high)
+
+    vary = {"beacon-5": 3, "beacon-10": 6, "beacon-20": 12}.get(case, 0)
+    if case in ("beacon-5", "beacon-10", "beacon-20", "beacon-new", "beacon-slow", "health-check"):
+        step = 300 if case == "beacon-slow" else 60
+        offset = baseline if case == "beacon-new" else rng.randint(5, 40)
+        while offset < duration:
+            add(offset, case, rng.randint(400, 900), rng.randint(500, 2000), other)
+            offset += step + (rng.randint(-vary, vary) if vary else 0)
+
+    for hour in range(duration // 3600):
+        start = hour * 3600
+        testing = start >= baseline
+        if testing and case in ("upload-2mb", "upload-split", "upload-busy"):
+            count, size = {"upload-2mb": (3, 2_000_000), "upload-split": (10, 600_000),
+                           "upload-busy": (3, 5_000_000)}[case]
+            for i in range(count):
+                add(start + 3600 * (i + rng.uniform(.2, .8)) / count, case, size, 200)
+        if case == "backup":
+            for i in range(3):
+                add(start + 600 + 20 * i, case, 5_000_000, 200)
+        if case == "downloads" and testing:
+            for i in range(3):
+                add(start + 3600 * (i + rng.uniform(.2, .8)) / 3, case, 700, 5_000_000)
+        if testing and case == "ja3-few":
+            for i in range(5):
+                add(start + 3600 * (i + rng.uniform(.2, .8)) / 5, case, rng.randint(500, 3000),
+                    rng.randint(2048, 9000), ciphers="TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256")
+        names = {"dns-short": (40, 20), "dns-slow": (12, 35), "dns-strong": (40, 35), "cdn-names": (40, 32)}.get(case)
+        if names and (testing or case == "cdn-names"):
+            count, length = names
+            for i in range(count):
+                label = "".join(rng.choice(string.ascii_lowercase + string.digits) for _ in range(length))
+                moment = int(start + 3600 * (i + rng.uniform(.1, .9)) / count)
+                dns.append(Attempt(moment, "test" if testing else "baseline", case, "dns",
+                                   name=label + ".example.com"))
+
+    offset = rng.randint(75, 105)
+    while offset < duration:
+        name = rng.choice(("www", "api", "mail", "img")) + ".example.com"
+        dns.append(Attempt(offset, "baseline" if offset < baseline else "test", "normal-dns", "dns", name=name))
+        offset += rng.randint(75, 105)
+    return sorted(tls, key=lambda event: event.offset), sorted(dns, key=lambda event: event.offset)
 
 
 def schedule(profile: str, seed: int, role: str, pair: int) -> tuple[list[Attempt], list[Attempt]]:
+    if profile == "hard":
+        return hard_schedule(seed, role, pair)
     baseline, test = PROFILES[profile]
     duration = baseline + test
     rng = random.Random(f"{seed}:{role}:{pair}")
@@ -86,6 +183,11 @@ def labels(profile: str, role: str, pairs: int, seed: int, start: int) -> dict:
     prefix = "traffic_gen" if role == "traffic" else "victim_gen"
     records = []
     for pair in range(1, pairs + 1):
+        if profile == "hard":
+            events = [event for stream in hard_schedule(seed, role, pair) for event in stream]
+            records += [{"container": f"{prefix}_{pair}", "phase": phase, "behaviour": behaviour, **phases[phase]}
+                        for phase, behaviour in sorted({(event.phase, event.behaviour) for event in events})]
+            continue
         for phase in ("baseline", "test"):
             behaviours = {"normal", "normal-dns"}
             if role == "traffic" and pair == 1:
@@ -101,4 +203,8 @@ def labels(profile: str, role: str, pairs: int, seed: int, start: int) -> dict:
             for behaviour in sorted(behaviours):
                 records.append({"container": f"{prefix}_{pair}", "phase": phase,
                                 "behaviour": behaviour, **phases[phase]})
+    if profile == "hard":
+        cases = [{"container": f"{owner}_gen_{pair}", "case": case, "kind": kind, "expected": expected, "detail": detail}
+                 for (owner, pair), (case, kind, expected, detail) in HARD.items()]
+        return {"role": role, "profile": profile, "seed": seed, "phases": phases, "labels": records, "cases": cases}
     return {"role": role, "profile": profile, "seed": seed, "phases": phases, "labels": records}

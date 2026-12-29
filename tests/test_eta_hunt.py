@@ -18,7 +18,7 @@ from eta_engine import (
     COVERAGE_INDICATORS, PLAYBOOKS, AnalysisLimitError, MetadataBatch,
     MetadataRecord, Store, _session_flows, analyze, corroborated_severity,
 )
-from eta_hunt import BENIGN, DETECTORS, HuntConfig, evaluate, observe
+from eta_hunt import BENIGN, DETECTORS, HuntConfig, evaluate, observe, periodic
 
 
 START = datetime(2025, 1, 10, 12, tzinfo=timezone.utc)
@@ -683,3 +683,24 @@ def test_assess_window_never_passes_top_level_hunt_fields_to_model(monkeypatch):
     assert payload["observations"][0]["flags"]["ja3_anomaly"] is True
     assert result["assessment"]["explanation"] == "Simulated metadata warrants review."
     assert fact == before
+
+
+def starts_at(seconds):
+    return [Mock(record=Mock(started_at=START + timedelta(seconds=value))) for value in seconds]
+
+
+def test_one_outage_in_history_does_not_hide_regular_timing():
+    times = [60 * i for i in range(100)] + [6000 + 21600 + 60 * i for i in range(30)]
+    strict = periodic(starts_at(times), 20)
+    allowed = periodic(starts_at(times), 20, breaks=3)
+    assert strict["gap_cv"] > 1 and strict["pauses_left_out"] == 0
+    assert allowed["gap_cv"] == 0 and allowed["mean_gap_seconds"] == 60
+    assert allowed["pauses_left_out"] == 1 and allowed["longest_pause_seconds"] == 21660
+
+
+def test_repeated_pauses_and_irregular_timing_stay_irregular():
+    bursts = [3600 * hour + 60 * i for hour in range(6) for i in range(10)]
+    assert periodic(starts_at(bursts), 20, breaks=3)["pauses_left_out"] == 0
+    assert periodic(starts_at(bursts), 20, breaks=3)["gap_cv"] > 0.05
+    uneven = [60 * i + 25 * (i % 3) for i in range(60)] + [90000 + 60 * i + 25 * (i % 3) for i in range(60)]
+    assert periodic(starts_at(uneven), 20, breaks=3)["gap_cv"] > 0.05

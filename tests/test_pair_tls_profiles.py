@@ -46,7 +46,7 @@ class ProfileTests(unittest.TestCase):
                                 profiles.schedule(profile, 42, "victim", 6))
 
     def test_behaviour_schedule_and_cadences(self):
-        for profile in profiles.PROFILES:
+        for profile in ("short", "long", "day"):
             baseline, test = profiles.PROFILES[profile]
             periodic, _ = profiles.schedule(profile, 12, "traffic", 1)
             self.assertEqual([entry.offset for entry in periodic], list(range(0, baseline + test, 60)))
@@ -70,6 +70,18 @@ class ProfileTests(unittest.TestCase):
             large, _ = profiles.schedule(profile, 12, "traffic", 5)
             self.assertTrue(all(5000 <= entry.upload <= 50000 and entry.upload % 10 == 0
                                 for entry in large if entry.phase == "test"))
+
+    def test_hard_profile_covers_every_container_once(self):
+        self.assertEqual(len(profiles.HARD), 20)
+        for (role, pair), (case, kind, expected, _) in profiles.HARD.items():
+            tls, dns = profiles.schedule("hard", 42, role, pair)
+            self.assertEqual(bool(expected), kind == "attack")
+            self.assertTrue(all(0 <= event.service <= 10 and event.upload <= 5 * 1024 * 1024
+                                and event.reply <= 5 * 1024 * 1024 for event in tls))
+            if kind == "attack" and case not in ("beacon-5", "beacon-10", "beacon-20", "beacon-slow"):
+                self.assertFalse([event for event in tls + dns
+                                  if event.phase == "baseline" and event.behaviour == case])
+        self.assertEqual(len(profiles.labels("hard", "traffic", 10, 42, 0)["cases"]), 20)
 
     def test_absolute_periodic_schedule_does_not_drift(self):
         class FakeClock:

@@ -1,0 +1,55 @@
+{
+  "id": "PB-SCAN",
+  "title": "Contacting many hosts or ports",
+  "version": "1.0",
+  "behaviors": [
+    "network_discovery"
+  ],
+  "keywords": [
+    "scan",
+    "scanning",
+    "sweep",
+    "probe",
+    "lateral movement",
+    "reconnaissance"
+  ],
+  "meaning": "This host contacted many different machines or ports. Attackers do this to find the next target.",
+  "when_it_applies": "At least {destination_ips} different destination addresses or {destination_ports} different ports in the hour.",
+  "required_observations": [
+    "destination addresses",
+    "destination ports",
+    "sessions from earlier hours"
+  ],
+  "indicators": [
+    "One port on many machines",
+    "Many ports on one machine",
+    "Very short sessions with almost no data",
+    "The host never did this before"
+  ],
+  "harmless_lookalikes": [
+    "Vulnerability scanners and inventory tools",
+    "Load balancers and proxies",
+    "Monitoring servers"
+  ],
+  "investigation_steps": [
+    "Check if the host is an approved scanner",
+    "See if it is one port on many hosts, or many ports on one host",
+    "Check if any contacted host then behaved differently"
+  ],
+  "response_guidance": "If it is not an approved scanner, escalate and check the contacted hosts.",
+  "attack_references": [
+    {
+      "id": "T1046",
+      "name": "Network Service Discovery",
+      "source": "https://attack.mitre.org/techniques/T1046/"
+    }
+  ],
+  "d3fend_references": [
+    {
+      "id": "D3-NTCD",
+      "name": "Network Traffic Community Deviation",
+      "source": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis"
+    }
+  ],
+  "other_references": []
+}

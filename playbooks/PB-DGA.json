@@ -1,0 +1,51 @@
+{
+  "id": "PB-DGA",
+  "title": "Random domains or many failed DNS names",
+  "version": "1.0",
+  "behaviors": [
+    "dga",
+    "dns_failures"
+  ],
+  "keywords": [
+    "domain generation algorithm",
+    "nxdomain",
+    "failed"
+  ],
+  "meaning": "This host asked for many names that do not exist or look computer-made. Malware tries many random names to find its server.",
+  "when_it_applies": "At least {dns_failed_percent}% of the DNS answers say the name does not exist. For random domains, also at least {dga_domains} different domains.",
+  "required_observations": [
+    "DNS query name",
+    "DNS reply code"
+  ],
+  "indicators": [
+    "Many 'name does not exist' answers",
+    "Many different domains with random text",
+    "Repeated at regular times"
+  ],
+  "harmless_lookalikes": [
+    "A wrong DNS search suffix",
+    "Browsers testing the network",
+    "An old service name that was removed"
+  ],
+  "investigation_steps": [
+    "Look at the failed names: is it one wrong name many times, or many random names?",
+    "Check if the names use an internal suffix by mistake",
+    "Find the process that sends the queries"
+  ],
+  "response_guidance": "One wrong name is a configuration problem. Many random names on one host should be escalated.",
+  "attack_references": [
+    {
+      "id": "T1568.002",
+      "name": "Domain Generation Algorithms",
+      "source": "https://attack.mitre.org/techniques/T1568/002/"
+    }
+  ],
+  "d3fend_references": [
+    {
+      "id": "D3-DNSTA",
+      "name": "DNS Traffic Analysis",
+      "source": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis"
+    }
+  ],
+  "other_references": []
+}

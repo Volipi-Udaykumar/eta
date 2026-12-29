@@ -1,0 +1,58 @@
+{
+  "id": "PB-CHAIN",
+  "title": "Several findings on one host",
+  "version": "1.0",
+  "behaviors": [
+    "multi_stage"
+  ],
+  "keywords": [
+    "correlation",
+    "kill chain",
+    "combined"
+  ],
+  "meaning": "The host first checked in regularly and then uploaded a lot of data to the same service. Two signs together are stronger than one.",
+  "when_it_applies": "A large upload within {correlation_minutes} minutes after at least {min_gaps} regular connections to the same service.",
+  "required_observations": [
+    "start time of every session",
+    "uploaded bytes",
+    "history for the service"
+  ],
+  "indicators": [
+    "Check-ins and upload go to the same destination",
+    "The upload starts soon after a check-in"
+  ],
+  "harmless_lookalikes": [
+    "A backup agent that checks in and then uploads"
+  ],
+  "investigation_steps": [
+    "Put both findings on one timeline",
+    "Find out if the same process made both",
+    "Check other hosts for the same destination"
+  ],
+  "response_guidance": "Treat this as high priority. Save the evidence and escalate if the owner cannot explain it.",
+  "attack_references": [
+    {
+      "id": "T1041",
+      "name": "Exfiltration Over C2 Channel",
+      "source": "https://attack.mitre.org/techniques/T1041/"
+    },
+    {
+      "id": "T1071.001",
+      "name": "Web Protocols",
+      "source": "https://attack.mitre.org/techniques/T1071/001/"
+    }
+  ],
+  "d3fend_references": [
+    {
+      "id": "D3-CSPP",
+      "name": "Client-server Payload Profiling",
+      "source": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis"
+    },
+    {
+      "id": "D3-PHDURA",
+      "name": "Per Host Download-Upload Ratio Analysis",
+      "source": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis"
+    }
+  ],
+  "other_references": []
+}

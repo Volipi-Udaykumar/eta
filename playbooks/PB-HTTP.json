@@ -1,0 +1,51 @@
+{
+  "id": "PB-HTTP",
+  "title": "Unencrypted web traffic",
+  "version": "1.0",
+  "behaviors": [
+    "plain_http"
+  ],
+  "keywords": [
+    "http",
+    "cleartext",
+    "insecure protocol"
+  ],
+  "meaning": "The host used HTTP without encryption. Anyone on the path can read it. This is a weakness, not a sign of an attack.",
+  "when_it_applies": "At least one HTTP session in the hour.",
+  "required_observations": [
+    "application name"
+  ],
+  "indicators": [
+    "Logins or data sent to an HTTP address",
+    "HTTP to a destination outside the company"
+  ],
+  "harmless_lookalikes": [
+    "Certificate status checks and network tests use HTTP on purpose",
+    "Internal test systems"
+  ],
+  "investigation_steps": [
+    "Check which service still uses HTTP",
+    "Check if it can move to HTTPS"
+  ],
+  "response_guidance": "Create a fix task for the service owner.",
+  "attack_references": [
+    {
+      "id": "T1040",
+      "name": "Network Sniffing",
+      "source": "https://attack.mitre.org/techniques/T1040/"
+    }
+  ],
+  "d3fend_references": [
+    {
+      "id": "D3-PMAD",
+      "name": "Protocol Metadata Anomaly Detection",
+      "source": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis"
+    }
+  ],
+  "other_references": [
+    {
+      "name": "OWASP Transport Layer Security Cheat Sheet",
+      "source": "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html"
+    }
+  ]
+}

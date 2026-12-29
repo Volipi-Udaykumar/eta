@@ -1,0 +1,67 @@
+{
+  "id": "PB-C2",
+  "title": "Regular check-ins to one destination",
+  "version": "1.0",
+  "behaviors": [
+    "c2_beaconing"
+  ],
+  "keywords": [
+    "c2",
+    "command and control",
+    "beacon",
+    "beaconing",
+    "callback",
+    "heartbeat",
+    "periodic"
+  ],
+  "meaning": "A program on this host contacts the same destination at a steady interval. Malware does this to ask for orders. Many normal programs do it too.",
+  "when_it_applies": "At least {min_gaps} gaps between connections in the hour and in the history, with timing that varies {beacon_cv_percent}% or less.",
+  "required_observations": [
+    "start time of every session",
+    "destination and port",
+    "sessions from earlier hours"
+  ],
+  "indicators": [
+    "Steady gaps between connections",
+    "Similar upload and download sizes each time",
+    "A destination that few other hosts use",
+    "The pattern continues at night and on weekends"
+  ],
+  "harmless_lookalikes": [
+    "Health checks and monitoring agents",
+    "Software update checks",
+    "Time, licence and cloud agents"
+  ],
+  "investigation_steps": [
+    "Find the process that opens these connections on the host",
+    "Ask who owns the destination and since when it has been used",
+    "Check if other hosts contact the same destination at the same interval",
+    "Look for a large upload or a new TLS fingerprint on the same host"
+  ],
+  "response_guidance": "Do not block on timing alone. If the process is unknown, save the evidence and escalate.",
+  "attack_references": [
+    {
+      "id": "T1071.001",
+      "name": "Web Protocols",
+      "source": "https://attack.mitre.org/techniques/T1071/001/"
+    },
+    {
+      "id": "T1573",
+      "name": "Encrypted Channel",
+      "source": "https://attack.mitre.org/techniques/T1573/"
+    }
+  ],
+  "d3fend_references": [
+    {
+      "id": "D3-PMAD",
+      "name": "Protocol Metadata Anomaly Detection",
+      "source": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis"
+    },
+    {
+      "id": "D3-CSPP",
+      "name": "Client-server Payload Profiling",
+      "source": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis"
+    }
+  ],
+  "other_references": []
+}

@@ -1,0 +1,66 @@
+{
+  "id": "PB-DNS-TUNNEL",
+  "title": "Possible DNS tunnel",
+  "version": "1.0",
+  "behaviors": [
+    "dns_tunneling"
+  ],
+  "keywords": [
+    "dns tunneling",
+    "tunnel",
+    "long names",
+    "random names",
+    "subdomain",
+    "entropy"
+  ],
+  "meaning": "This host asked for many long, random-looking DNS names. Data can be hidden inside such names, because DNS is allowed almost everywhere.",
+  "when_it_applies": "At least {dns_unique_labels} different names in the hour, with a label of {dns_label_length} or more characters that looks random.",
+  "required_observations": [
+    "DNS query name",
+    "DNS history for this host",
+    "public suffix list"
+  ],
+  "indicators": [
+    "Many different long names under one domain",
+    "Names that look like encoded text",
+    "A steady stream of queries",
+    "Few or no web connections to the same domain"
+  ],
+  "harmless_lookalikes": [
+    "Content delivery networks",
+    "Antivirus and spam lookups",
+    "Telemetry names with a device ID inside"
+  ],
+  "investigation_steps": [
+    "Check which domain the names belong to and who owns it",
+    "Check if other hosts query the same domain",
+    "Find the process that sends the queries",
+    "Check the query type: TXT and NULL are more suspicious, but this metadata does not always show it"
+  ],
+  "response_guidance": "If the domain is not known to the team, escalate and consider blocking that domain at the DNS resolver.",
+  "attack_references": [
+    {
+      "id": "T1071.004",
+      "name": "DNS",
+      "source": "https://attack.mitre.org/techniques/T1071/004/"
+    },
+    {
+      "id": "T1572",
+      "name": "Protocol Tunneling",
+      "source": "https://attack.mitre.org/techniques/T1572/"
+    }
+  ],
+  "d3fend_references": [
+    {
+      "id": "D3-DNSTA",
+      "name": "DNS Traffic Analysis",
+      "source": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis"
+    }
+  ],
+  "other_references": [
+    {
+      "name": "MITRE ATT&CK detection strategy DET0400",
+      "source": "https://attack.mitre.org/detectionstrategies/DET0400/"
+    }
+  ]
+}

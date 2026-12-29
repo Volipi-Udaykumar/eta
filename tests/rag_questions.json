@@ -1,0 +1,186 @@
+[
+ {
+  "question": "A server calls the same address every minute, is that bad?",
+  "playbook": "PB-C2"
+ },
+ {
+  "question": "How can I tell malware calling home from a health check?",
+  "playbook": "PB-C2"
+ },
+ {
+  "question": "The host talks to one IP at fixed intervals all night",
+  "playbook": "PB-C2"
+ },
+ {
+  "question": "What does a heartbeat to an unknown server mean?",
+  "playbook": "PB-C2"
+ },
+ {
+  "question": "Someone may have copied our files to an outside server",
+  "playbook": "PB-EXFIL"
+ },
+ {
+  "question": "The machine sent far more data than it received",
+  "playbook": "PB-EXFIL"
+ },
+ {
+  "question": "How do I know if a big transfer was only a backup?",
+  "playbook": "PB-EXFIL"
+ },
+ {
+  "question": "5 GB left the network last night",
+  "playbook": "PB-EXFIL"
+ },
+ {
+  "question": "Small amounts of data leave every hour and add up",
+  "playbook": "PB-SLOW"
+ },
+ {
+  "question": "An attacker who sends data out bit by bit to avoid being noticed",
+  "playbook": "PB-SLOW"
+ },
+ {
+  "question": "Total outgoing traffic went up but no single transfer is big",
+  "playbook": "PB-SLOW"
+ },
+ {
+  "question": "Hidden data inside name lookups",
+  "playbook": "PB-DNS-TUNNEL"
+ },
+ {
+  "question": "Very long gibberish hostnames are being resolved",
+  "playbook": "PB-DNS-TUNNEL"
+ },
+ {
+  "question": "Can someone smuggle information through DNS?",
+  "playbook": "PB-DNS-TUNNEL"
+ },
+ {
+  "question": "Queries like a8f3k2l9x0q7 under one domain",
+  "playbook": "PB-DNS-TUNNEL"
+ },
+ {
+  "question": "Lots of lookups return that the domain doesn't exist",
+  "playbook": "PB-DGA"
+ },
+ {
+  "question": "Malware that tries hundreds of made-up domains",
+  "playbook": "PB-DGA"
+ },
+ {
+  "question": "NXDOMAIN count is very high on this machine",
+  "playbook": "PB-DGA"
+ },
+ {
+  "question": "A client hello signature we have never seen before",
+  "playbook": "PB-JA3"
+ },
+ {
+  "question": "The TLS handshake looks different since yesterday",
+  "playbook": "PB-JA3"
+ },
+ {
+  "question": "One machine uses five different TLS libraries",
+  "playbook": "PB-JA3"
+ },
+ {
+  "question": "One computer is trying to reach every machine on the subnet",
+  "playbook": "PB-SCAN"
+ },
+ {
+  "question": "Somebody is mapping our network",
+  "playbook": "PB-SCAN"
+ },
+ {
+  "question": "A host touched hundreds of ports on one server",
+  "playbook": "PB-SCAN"
+ },
+ {
+  "question": "Is this lateral movement?",
+  "playbook": "PB-SCAN"
+ },
+ {
+  "question": "A connection has stayed open for six hours",
+  "playbook": "PB-TUNNEL"
+ },
+ {
+  "question": "Could this be an unauthorised VPN?",
+  "playbook": "PB-TUNNEL"
+ },
+ {
+  "question": "One encrypted session with traffic in one direction only",
+  "playbook": "PB-TUNNEL"
+ },
+ {
+  "question": "SSH is running on port 443",
+  "playbook": "PB-PORT"
+ },
+ {
+  "question": "Encrypted traffic is going over port 53",
+  "playbook": "PB-PORT"
+ },
+ {
+  "question": "The service moved to another port, should I worry?",
+  "playbook": "PB-PORT"
+ },
+ {
+  "question": "The server still accepts SSLv3",
+  "playbook": "PB-WEAK-TLS"
+ },
+ {
+  "question": "Is RC4 still safe to use?",
+  "playbook": "PB-WEAK-TLS"
+ },
+ {
+  "question": "We negotiated TLS 1.1 with this device",
+  "playbook": "PB-WEAK-TLS"
+ },
+ {
+  "question": "The site's certificate ran out last month",
+  "playbook": "PB-CERT"
+ },
+ {
+  "question": "The issuer and the subject are identical",
+  "playbook": "PB-CERT"
+ },
+ {
+  "question": "Who signed this untrusted certificate?",
+  "playbook": "PB-CERT"
+ },
+ {
+  "question": "Passwords could be sent in clear text",
+  "playbook": "PB-HTTP"
+ },
+ {
+  "question": "This service does not use encryption at all",
+  "playbook": "PB-HTTP"
+ },
+ {
+  "question": "First regular callbacks and then a large transfer to the same place",
+  "playbook": "PB-CHAIN"
+ },
+ {
+  "question": "Two warnings fired on the same host within minutes",
+  "playbook": "PB-CHAIN"
+ },
+ {
+  "question": "What is the weather in Bangalore today?",
+  "playbook": null
+ },
+ {
+  "question": "Write a poem about the sea",
+  "playbook": null
+ },
+ {
+  "question": "Who won the cricket match?",
+  "playbook": null
+ },
+ {
+  "question": "How do I cook rice?",
+  "playbook": null
+ },
+ {
+  "question": "What is the capital of France?",
+  "playbook": null
+ }
+]

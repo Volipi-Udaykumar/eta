@@ -2,13 +2,15 @@
 from datetime import datetime
 from html import escape as esc
 
-STATE = {"suspected": "Suspected", "clear": "No finding", "partial": "Partly checked", "no_data": "Not enough data"}
+STATE = {"suspected": "Suspected", "clear": "No finding", "partial": "Partly checked", "weakness": "Weakness", "no_data": "Not enough data"}
 DECISION = {"open": "Open, no decision yet", "investigating": "Investigating", "harmless": "Marked harmless",
             "confirmed": "Confirmed malicious by the analyst"}
 LEVEL = {3: "High", 2: "Medium", 1: "Low"}
 REASON = {"rolling_no_recent": "no traffic in the last 5 minutes of this hour",
           "rolling_short_history": "needs 5 or more full hours of history",
-          "rolling_no_variation": "usual uploads never vary", "finding_budget_exceeded": "too many sessions to check at once"}
+          "rolling_no_variation": "usual uploads never vary", "finding_budget_exceeded": "too many sessions to check at once", "missing_cipher": "cipher was not captured",
+          "cipher_format_unknown": "cipher name format is not known", "certificate_hidden": "no certificate captured (TLS 1.3 hides it)",
+          "missing_tls_version": "TLS version was not captured", "no_dns": "no DNS queries"}
 STYLE = """body{font:15px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;color:#111;background:#fff;max-width:900px;margin:32px auto;padding:0 20px}
 h1{font-size:26px;margin:0}h2{font-size:18px;margin:28px 0 8px;border-bottom:1px solid #bbb;padding-bottom:4px}h3{font-size:15px;margin:14px 0 4px}
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin:6px 0}th,td{text-align:left;padding:5px 10px 5px 0;border-bottom:1px solid #ddd;vertical-align:top}
@@ -43,7 +45,7 @@ def outcome(s):
     if found and made == {"harmless"}:
         return "The analyst reviewed the alerts in this period and marked them harmless."
     if found:
-        return (f"Suspected, not confirmed. {len(found)} of 10 checks passed an alert threshold. "
+        return (f"Suspected, not confirmed. {len(found)} of {len(s["checks"])} checks passed an alert threshold. "
                 "This is based on metadata only.")
     if any(c["state"] == "clear" for c in s["checks"]):
         return "No completed check passed an alert threshold in this period. That does not prove the host is safe."
@@ -61,9 +63,9 @@ def render(s):
          + (f" ({when(a['made_at'])})" if a["made_at"] else ""), a["note"] or ""] for a in s["alerts"]])
         if s["alerts"] else "<p>No alerts for this host in the last 48 hours.</p>")
     b.append("<h2>Python findings</h2>")
-    found = [c for c in s["checks"] if c["state"] == "suspected"]
+    found = [c for c in s["checks"] if c["state"] in ("suspected", "weakness")]
     for c in found:
-        b.append(f'<div class="find"><h3>{esc(c["title"])}</h3><p>{esc(c["why"])}</p>'
+        b.append(f'<div class="find"><h3>{esc(c["title"])}{" (weakness to fix, not a sign of an attack)" if c["state"] == "weakness" else ""}</h3><p>{esc(" ".join([c["why"], *c.get("extra", [])]))}</p>'
                  f'<p><span class="dim">Could be harmless:</span> {esc("; ".join(c["benign"]))}</p>'
                  f'<p><span class="dim">Check next:</span> {esc(c["next"])}</p>'
                  f'<p><span class="dim">Related MITRE ATT&amp;CK technique, if malicious:</span> {esc(c["attack"])}</p></div>')
@@ -86,10 +88,10 @@ def render(s):
                      + (", so Python wrote the summary" if ai.get("by_python") else "") + ".</p>")
         if ai["unknown"]:
             b.append(f'<p class="warn">Check this text: it contains numbers that are not in the evidence ({esc(", ".join(ai["unknown"]))}).</p>')
-        b.append(f'<p class="dim">Written by {esc(ai["model"])} on {when(ai["at"])}. It is an explanation, not proof, and it cannot change the Python findings.</p>')
+        b.append(f'<p class="dim">Written by {esc(ai["model"])}{", no AI needed," if ai["model"] == "Python" else ""} on {when(ai["at"])}. It is an explanation, not proof, and it cannot change the Python findings.</p>')
         b.append("<h3>Playbook text given to the AI</h3>" + (table(["Playbook", "When it applies", "Guidance", "Harmless lookalikes"], [
-            [f"{p['id']} {p['title']} (text {p['version']})", p["criteria"], p["guidance"], " ".join(p["harmless_lookalikes"])]
-            for p in ai["books"]]) if ai["books"] else "<p>No approved playbook matches these findings.</p>"))
+            [f"{p['id']} {p['title']} (version {p['version']})", p["criteria"], p["guidance"], " ".join(p["harmless_lookalikes"])]
+            for p in ai["books"]]) if ai["books"] else "<p>No playbook matches these findings.</p>"))
     b.append("<h2>This hour compared with normal</h2>")
     rows = []
     for name, key, kind in (("TLS sessions", "tls", ""), ("Uploaded", "up", "b"), ("Downloaded", "down", "b"),

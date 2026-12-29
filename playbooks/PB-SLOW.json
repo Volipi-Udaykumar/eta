@@ -1,0 +1,55 @@
+{
+  "id": "PB-SLOW",
+  "title": "Slow, steady data upload",
+  "version": "1.0",
+  "behaviors": [
+    "low_slow_exfiltration"
+  ],
+  "keywords": [
+    "exfiltration",
+    "low and slow",
+    "upload"
+  ],
+  "meaning": "No single upload is large, but the total for the hour is well above normal. Attackers split data into small pieces to stay unnoticed.",
+  "when_it_applies": "The upload totals for the short and the long time window are both far above this host's own history.",
+  "required_observations": [
+    "uploaded bytes per session",
+    "enough full hours of history"
+  ],
+  "indicators": [
+    "Higher total upload with normal session sizes",
+    "The increase lasts, it is not one spike",
+    "All extra data goes to one destination"
+  ],
+  "harmless_lookalikes": [
+    "More users or work on that service",
+    "Log shipping",
+    "Incremental backups"
+  ],
+  "investigation_steps": [
+    "Compare the total with the same hour on earlier days",
+    "Check if the service changed or was updated",
+    "Find the process that sends the data"
+  ],
+  "response_guidance": "Watch the host for the next hours before acting. Escalate if the owner cannot explain the increase.",
+  "attack_references": [
+    {
+      "id": "T1030",
+      "name": "Data Transfer Size Limits",
+      "source": "https://attack.mitre.org/techniques/T1030/"
+    },
+    {
+      "id": "T1041",
+      "name": "Exfiltration Over C2 Channel",
+      "source": "https://attack.mitre.org/techniques/T1041/"
+    }
+  ],
+  "d3fend_references": [
+    {
+      "id": "D3-PHDURA",
+      "name": "Per Host Download-Upload Ratio Analysis",
+      "source": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis"
+    }
+  ],
+  "other_references": []
+}

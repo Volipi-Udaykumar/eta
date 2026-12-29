@@ -1,0 +1,62 @@
+{
+  "id": "PB-EXFIL",
+  "title": "Unusually large upload",
+  "version": "1.0",
+  "behaviors": [
+    "data_exfiltration",
+    "upload_ratio"
+  ],
+  "keywords": [
+    "exfiltration",
+    "data theft",
+    "stolen",
+    "leak",
+    "upload",
+    "ratio"
+  ],
+  "meaning": "This host sent much more data out than it normally does. That can be stolen data. It can also be a backup.",
+  "when_it_applies": "One session of {min_tx_mb} MB or more that is {outbound_share_percent}% upload and far above this service's own history, or {upload_mb} MB or more to one destination with at least {upload_ratio} times more upload than download.",
+  "required_observations": [
+    "uploaded and downloaded bytes",
+    "session duration",
+    "earlier uploads to the same service"
+  ],
+  "indicators": [
+    "Upload far above the usual size",
+    "Almost no download",
+    "A destination this host has not used before",
+    "The upload follows regular check-ins"
+  ],
+  "harmless_lookalikes": [
+    "Backups and replication",
+    "File sharing and video calls",
+    "Sending logs or crash reports"
+  ],
+  "investigation_steps": [
+    "Ask the owner if an upload was planned at that time",
+    "Check who owns the destination",
+    "Find the process and the files it read",
+    "Check for the same upload on earlier days at the same time"
+  ],
+  "response_guidance": "Confirm with the owner before blocking. If nobody knows the upload, treat it as possible data loss and escalate.",
+  "attack_references": [
+    {
+      "id": "T1041",
+      "name": "Exfiltration Over C2 Channel",
+      "source": "https://attack.mitre.org/techniques/T1041/"
+    },
+    {
+      "id": "T1048",
+      "name": "Exfiltration Over Alternative Protocol",
+      "source": "https://attack.mitre.org/techniques/T1048/"
+    }
+  ],
+  "d3fend_references": [
+    {
+      "id": "D3-PHDURA",
+      "name": "Per Host Download-Upload Ratio Analysis",
+      "source": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis"
+    }
+  ],
+  "other_references": []
+}

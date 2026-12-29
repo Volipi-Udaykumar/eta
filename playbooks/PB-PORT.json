@@ -1,0 +1,57 @@
+{
+  "id": "PB-PORT",
+  "title": "New or mismatched port",
+  "version": "1.0",
+  "behaviors": [
+    "unusual_application_port",
+    "port_mismatch"
+  ],
+  "keywords": [
+    "non-standard port",
+    "port mismatch",
+    "port spoofing"
+  ],
+  "meaning": "The host used a port or application it has not used before, or a protocol that does not belong on that port, such as TLS on the DNS port.",
+  "when_it_applies": "The application and port pair is not in the history, or a well-known port carries a different protocol.",
+  "required_observations": [
+    "application name",
+    "destination port",
+    "sessions from earlier hours"
+  ],
+  "indicators": [
+    "TLS or SSH on the DNS port",
+    "DNS on a web port",
+    "Only one host made the change"
+  ],
+  "harmless_lookalikes": [
+    "A planned change of service port",
+    "A new application",
+    "The sensor named the application wrongly"
+  ],
+  "investigation_steps": [
+    "Ask if a port was changed on purpose",
+    "Check how many hosts changed at the same time",
+    "Look at the size and timing of the sessions on that port"
+  ],
+  "response_guidance": "A change on many hosts at once is usually planned. A mismatch on one host should be checked.",
+  "attack_references": [
+    {
+      "id": "T1571",
+      "name": "Non-Standard Port",
+      "source": "https://attack.mitre.org/techniques/T1571/"
+    },
+    {
+      "id": "T1572",
+      "name": "Protocol Tunneling",
+      "source": "https://attack.mitre.org/techniques/T1572/"
+    }
+  ],
+  "d3fend_references": [
+    {
+      "id": "D3-PMAD",
+      "name": "Protocol Metadata Anomaly Detection",
+      "source": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis"
+    }
+  ],
+  "other_references": []
+}

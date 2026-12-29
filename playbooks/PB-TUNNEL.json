@@ -1,0 +1,49 @@
+{
+  "id": "PB-TUNNEL",
+  "title": "Long one-way session",
+  "version": "1.0",
+  "behaviors": [
+    "encrypted_tunnel"
+  ],
+  "keywords": [
+    "vpn",
+    "tunnel",
+    "proxy"
+  ],
+  "meaning": "One encrypted session stayed open for a long time and moved data almost only in one direction. Other traffic can be hidden inside such a session.",
+  "when_it_applies": "A session of at least {tunnel_minutes} minutes with {tunnel_percent}% or more of the data in one direction.",
+  "required_observations": [
+    "session duration",
+    "uploaded and downloaded bytes"
+  ],
+  "indicators": [
+    "Very long session",
+    "Data flows mostly one way",
+    "The destination is new or not a known VPN"
+  ],
+  "harmless_lookalikes": [
+    "Company VPN",
+    "Database replication",
+    "Video streaming"
+  ],
+  "investigation_steps": [
+    "Check if the destination is an approved VPN or replication server",
+    "Find the process that keeps the session open"
+  ],
+  "response_guidance": "If it is not approved, ask the owner to explain it and escalate if they cannot.",
+  "attack_references": [
+    {
+      "id": "T1572",
+      "name": "Protocol Tunneling",
+      "source": "https://attack.mitre.org/techniques/T1572/"
+    }
+  ],
+  "d3fend_references": [
+    {
+      "id": "D3-RPA",
+      "name": "Relay Pattern Analysis",
+      "source": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis"
+    }
+  ],
+  "other_references": []
+}

@@ -1,0 +1,68 @@
+{
+  "id": "PB-WEAK-TLS",
+  "title": "Old TLS version or weak cipher",
+  "version": "1.0",
+  "behaviors": [
+    "weak_tls",
+    "weak_cipher"
+  ],
+  "keywords": [
+    "deprecated",
+    "ssl",
+    "rc4",
+    "3des",
+    "compliance"
+  ],
+  "meaning": "The connection used encryption that is no longer safe. This is a weakness to fix, not a sign of an attack.",
+  "when_it_applies": "The agreed version is older than TLS 1.2, or the agreed cipher is RC4, DES, 3DES, NULL, anonymous or export grade.",
+  "required_observations": [
+    "agreed TLS version",
+    "agreed cipher"
+  ],
+  "indicators": [
+    "An old version or weak cipher was really agreed, not only offered"
+  ],
+  "harmless_lookalikes": [
+    "Old devices that cannot be updated",
+    "Security test tools"
+  ],
+  "investigation_steps": [
+    "Find the server that accepted it",
+    "Check if other clients agree on the same old version",
+    "Plan an update of the server or client"
+  ],
+  "response_guidance": "Create a fix task for the server owner. No incident is needed for this alone.",
+  "attack_references": [
+    {
+      "id": "T1040",
+      "name": "Network Sniffing",
+      "source": "https://attack.mitre.org/techniques/T1040/"
+    },
+    {
+      "id": "T1557",
+      "name": "Adversary-in-the-Middle",
+      "source": "https://attack.mitre.org/techniques/T1557/"
+    }
+  ],
+  "d3fend_references": [
+    {
+      "id": "D3-PMAD",
+      "name": "Protocol Metadata Anomaly Detection",
+      "source": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis"
+    }
+  ],
+  "other_references": [
+    {
+      "name": "RFC 8996, Deprecating TLS 1.0 and TLS 1.1",
+      "source": "https://www.rfc-editor.org/rfc/rfc8996"
+    },
+    {
+      "name": "NIST SP 800-52 Rev. 2",
+      "source": "https://csrc.nist.gov/pubs/sp/800/52/r2/final"
+    },
+    {
+      "name": "OWASP Transport Layer Security Cheat Sheet",
+      "source": "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html"
+    }
+  ]
+}

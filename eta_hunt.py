@@ -56,6 +56,8 @@ class HuntConfig:
     min_history: int = 20
     min_gaps: int = 20
     beacon_cv: float = 0.05
+    history_breaks: int = 3
+    history_break_ratio: float = 10
     periodicity_relative_change: float = 0.2
     robust_z: float = 3.5
     outbound_share: float = 0.95
@@ -107,13 +109,24 @@ def robust(value, samples, minimum):
     return result, None
 
 
-def periodic(flows, minimum):
+def periodic(flows, minimum, breaks=0, ratio=10):
+    """Timing of distinct starts. `breaks` allows that many long pauses to be left out.
+
+    A pause is a gap at least `ratio` times the median, such as an outage. With
+    more pauses than allowed none are left out: stop-and-go traffic is not regular.
+    """
     starts = sorted({f.record.started_at for f in flows})
     gaps = [(b - a).total_seconds() for a, b in zip(starts, starts[1:])]
+    pauses = [g for g in gaps if g >= ratio * statistics.median(gaps)] if breaks and gaps else []
+    used = 0 < len(pauses) <= breaks
+    if used:
+        gaps = [g for g in gaps if g not in pauses]
     mean = statistics.mean(gaps) if gaps else None
     cv = statistics.pstdev(gaps) / mean if mean and len(gaps) >= minimum else None
     return {"distinct_starts": len(starts), "gap_count": len(gaps),
-            "mean_gap_seconds": mean, "gap_cv": cv}
+            "mean_gap_seconds": mean, "gap_cv": cv,
+            "pauses_left_out": len(pauses) if used else 0,
+            "longest_pause_seconds": max(pauses) if used else None}
 
 
 def service(flow):
@@ -225,7 +238,7 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
         encryption = "unverified_encryption" if any(not f.record.encrypted for f in flows) else None
         unreliable = integrity or encryption
         p = periodic(flows, c.min_gaps)
-        hp = periodic(prior, c.min_gaps)
+        hp = periodic(prior, c.min_gaps, c.history_breaks, c.history_break_ratio)
         change = (abs(p["mean_gap_seconds"] / hp["mean_gap_seconds"] - 1)
                   if p["mean_gap_seconds"] and hp["mean_gap_seconds"] else None)
         beacon_reason = missing or ("insufficient_distinct_start_gaps" if p["gap_cv"] is None or hp["gap_cv"] is None else None)
@@ -234,6 +247,7 @@ def evaluate(current, history, start, end, config=None, *, gate=None, history_st
                   and change is not None and change <= c.periodicity_relative_change)
         output.append(result("c2_beaconing", scope, flows, prior, history_start, start,
                              {"min_gaps": c.min_gaps, "max_cv": c.beacon_cv,
+                              "max_history_pauses": c.history_breaks, "pause_ratio": c.history_break_ratio,
                               "historical_relative_change": c.periodicity_relative_change},
                              {**p, "historical_periodicity": hp, "relative_gap_change": change},
                              beacon, beacon_reason, gate, unreliable))

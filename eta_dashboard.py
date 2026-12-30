@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent
 WINDOW, BASELINE = timedelta(minutes=60), timedelta(hours=24)
 GATEWAYS = {"172.20.0.1", "172.21.0.1"}
 STEP, KEEP = timedelta(minutes=30), timedelta(hours=48)
-CHECKS = 3  # raise when the checks change, so saved findings are calculated again
+CHECKS = 4  # raise when the checks change, so saved findings are calculated again
 # Priority rule v2. A new fingerprint alone is low: the JA3 playbook asks for supporting behaviour.
 PRIORITY = {"data_exfiltration": 3, "dns_tunneling": 3, "multi_stage": 3, "c2_beaconing": 2,
             "low_slow_exfiltration": 2, "dga": 2, "encrypted_tunnel": 2, "network_discovery": 2,
@@ -155,6 +155,11 @@ def wrong_claims(text, host):
                 wrong.append(sentence.strip())
                 break
     return wrong
+
+
+def over_tcp(record):
+    """Seen on TCP, not assumed. Records are renamed to HTTPS or TLS on arrival, but only TCP traffic has TCP flags."""
+    return not record.is_dns and (record.protocol in ("6", "TCP") or bool(record.tcp_flags))
 
 
 def name_of(ip):
@@ -335,7 +340,7 @@ class Data:
                                "evidence": [r.record_id for r in used][-200:], "flow": flow and {
                                    "dst": flow.dst_ip, "port": flow.dst_port, "src_port": flow.src_port,
                                    "transport": "UDP" if flow.is_dns else "TCP", "ended": flow.ended_at,
-                                   "tcp_verified": flow.protocol in ("6", "TCP") and not flow.is_dns,
+                                   "tcp_verified": over_tcp(flow),
                                    "from": min(r.started_at for r in used), "until": max(r.ended_at for r in used),
                                    "sessions": len(used)}, "title": TITLES[d], "reasons": why,
                                "state": "suspected" if met else "clear" if clear and not why
@@ -352,7 +357,7 @@ class Data:
                                "benign": [], "next": "", "flow": flow and {
                                    "dst": flow.dst_ip, "port": flow.dst_port, "src_port": flow.src_port,
                                    "transport": "UDP" if flow.is_dns else "TCP", "ended": flow.ended_at,
-                                   "tcp_verified": flow.protocol in ("6", "TCP") and not flow.is_dns,
+                                   "tcp_verified": over_tcp(flow),
                                    "from": min(r.started_at for r in used), "until": max(r.ended_at for r in used),
                                    "sessions": len(used)}})
             for c in checks:

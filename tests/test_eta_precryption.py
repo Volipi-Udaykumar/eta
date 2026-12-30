@@ -388,3 +388,42 @@ def test_tls_verification_is_required(fake_fm, tmp_path):
                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     with pytest.raises(URLError):
         FakeAdapter(port, other_cert).get_session("session-1")
+
+
+def test_failed_stop_is_tried_again_until_it_works(setup):
+    service, state, _, _, body, _ = setup
+    service.start(body)
+    state["deploy_failures"] = 2
+    with pytest.raises(RuntimeError, match="Urgent"):
+        service.stop()
+    service.expire()
+    assert service.current()["state"] == "stop_failed" and service.alarm.delay == 30
+    service.expire()
+    assert service.current() is None and service.for_host(body["ip"])[0]["state"] == "expired"
+    assert state["session"]["precryption"]["enabled"] is False
+
+
+def test_restart_retries_a_failed_stop(setup):
+    service, state, clock, alert, body, adapter = setup
+    service.start(body)
+    state["deploy_failures"] = 1
+    with pytest.raises(RuntimeError, match="Urgent"):
+        service.stop()
+    restarted = Precryption(service.database, lambda: [alert], adapter, clock, Timer)
+    restarted.recover()
+    assert restarted.current() is None and state["session"]["precryption"]["enabled"] is False
+
+
+@pytest.mark.parametrize("fields,wanted", [
+    ({"protocol": "6", "application": "https", "tcp_flags": "27"}, True),  # how AMX sends TLS; stored as HTTPS
+    ({"protocol": "TLS_1_3", "application": "https", "tcp_flags": "31"}, True),
+    ({"protocol": "TLS_1_3", "application": "https"}, False),  # nothing proves TCP
+    ({"protocol": "17", "application": "quic"}, False),
+    ({"protocol": "17", "application": "dns", "application_id": "32"}, False)])
+def test_tls_records_from_amx_count_as_tcp(fields, wanted):
+    from eta_dashboard import over_tcp
+    from eta_engine import MetadataRecord
+    at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    record = MetadataRecord(record_id="r", src_ip="192.0.2.1", dst_ip="192.0.2.2", dst_port=443, started_at=at,
+                            ended_at=at + timedelta(seconds=1), tx_bytes=1, rx_bytes=1, **fields)
+    assert over_tcp(record) is wanted

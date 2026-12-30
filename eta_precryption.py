@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 
 LIMIT = 300
+RETRY = 30  # seconds between attempts to stop a collection whose stop could not be verified
 BUSY = ("requested", "starting", "active", "stopping", "stop_failed")
 UNAVAILABLE = "Real FM control is disabled: a verified API and independent expiry are not available."
 WARNING = "Lab only. Data from other connections on this VM may also be captured."
@@ -103,6 +104,8 @@ class Precryption:
         return values
 
     def available(self):
+        if self.adapter is None:
+            return UNAVAILABLE  # a setting cannot change this, so do not suggest one
         try:
             self.config()
         except RuntimeError as exc:
@@ -251,6 +254,7 @@ class Precryption:
                         self._stop(ident, config, "failed")
                     except Exception:
                         self.update(ident, "stop_failed", error="Urgent: stop could not be verified.")
+                        self.schedule(self.clock() + timedelta(seconds=RETRY))
                         raise RuntimeError("Urgent: stop could not be verified.") from None
                 else:
                     self.update(ident, "failed", ended_at=self.clock().isoformat(),
@@ -300,23 +304,24 @@ class Precryption:
     def expire(self):
         with self.lock:
             row = self.current()
-            if row and row["state"] == "active":
-                if self.clock() >= datetime.fromisoformat(row["expires_at"]):
-                    try:
-                        self.stop("expired")
-                    except RuntimeError:
-                        pass  # stop_failed is saved and displayed as urgent
-                else:
-                    self.schedule(datetime.fromisoformat(row["expires_at"]))
+            if row and row["state"] == "active" and self.clock() < datetime.fromisoformat(row["expires_at"]):
+                self.schedule(datetime.fromisoformat(row["expires_at"]))
+            elif row and row["state"] in ("active", "stop_failed"):
+                self.stop_or_retry("expired")
+
+    def stop_or_retry(self, final):
+        """Stop now. If that cannot be verified, stop_failed is shown as urgent and the stop is tried again."""
+        try:
+            self.stop(final)
+        except RuntimeError:
+            if self.adapter is not None:
+                self.schedule(self.clock() + timedelta(seconds=RETRY))
 
     def recover(self):
         row = self.current()
-        if not row or row["state"] == "stop_failed":
+        if not row:
             return
         if row["state"] != "active" or self.clock() >= datetime.fromisoformat(row["expires_at"]):
-            try:
-                self.stop("expired" if row["state"] == "active" else "failed")
-            except RuntimeError:
-                pass  # stop_failed is saved and displayed as urgent
+            self.stop_or_retry("expired" if row["state"] in ("active", "stop_failed") else "failed")
         else:
             self.schedule(datetime.fromisoformat(row["expires_at"]))

@@ -11,6 +11,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 import eta_playbooks as library
 from eta_engine import MetadataRecord, StoredFlow
 from eta_report import render
+from eta_precryption import Precryption
 from eta_search import PlaybookSearch
 from eta_rules import HYGIENE, evaluate_rules, support
 from eta_hunt import DETECTORS, HuntConfig, evaluate
@@ -251,6 +252,8 @@ class Data:
                     seconds REAL);""")
             if db.execute("PRAGMA user_version").fetchone()[0] != CHECKS:
                 db.executescript(f"DELETE FROM hits; DELETE FROM scanned; PRAGMA user_version={CHECKS};")
+        self.precryption = Precryption(self.notes, self.alerts)
+        self.precryption.recover()
 
     def memory(self):
         """Findings and analyst decisions. Separate file; captured traffic is never written."""
@@ -332,6 +335,7 @@ class Data:
                                "evidence": [r.record_id for r in used][-200:], "flow": flow and {
                                    "dst": flow.dst_ip, "port": flow.dst_port, "src_port": flow.src_port,
                                    "transport": "UDP" if flow.is_dns else "TCP", "ended": flow.ended_at,
+                                   "tcp_verified": flow.protocol in ("6", "TCP") and not flow.is_dns,
                                    "from": min(r.started_at for r in used), "until": max(r.ended_at for r in used),
                                    "sessions": len(used)}, "title": TITLES[d], "reasons": why,
                                "state": "suspected" if met else "clear" if clear and not why
@@ -348,6 +352,7 @@ class Data:
                                "benign": [], "next": "", "flow": flow and {
                                    "dst": flow.dst_ip, "port": flow.dst_port, "src_port": flow.src_port,
                                    "transport": "UDP" if flow.is_dns else "TCP", "ended": flow.ended_at,
+                                   "tcp_verified": flow.protocol in ("6", "TCP") and not flow.is_dns,
                                    "from": min(r.started_at for r in used), "until": max(r.ended_at for r in used),
                                    "sessions": len(used)}})
             for c in checks:
@@ -565,7 +570,12 @@ class Data:
             out["processor"] = dict(row) if row else None
         finally:
             db.close()
-        return {**out, **(state or {}), "alerts": self.alerts(), "timeline": self.timeline(), "progress": self.progress,
+        reason = self.precryption.available()
+        alerts = self.alerts()
+        for alert in alerts:
+            alert["precryption_reason"] = reason or self.precryption.alert_reason(alert)
+        return {**out, **(state or {}), "alerts": alerts, "timeline": self.timeline(), "progress": self.progress,
+                "precryption": {"reason": reason, "current": self.precryption.current()},
                 "assessed": self.assessments(state["end"]) if state else {}, "used": self.used(),
                 "playbooks": {"count": len(self.library), "problems": self.library_problems, "search": self.search.status}, **self.saved()}
 
@@ -620,7 +630,8 @@ class Data:
             "host": {k: v for k, v in host.items() if k not in ("checks", "ticks", "hours")}, "checks": host["checks"],
             "start": state["start"], "end": end, "made_at": made, "alerts": alerts,
             "assessment": self.assessments(end, host["ip"]).get(host["ip"]), "sessions": sessions[:60],
-            "more_sessions": max(0, len(sessions) - 60), "synced_at": row[0] if row else None, "versions": VERSIONS}, default=text))
+            "more_sessions": max(0, len(sessions) - 60), "synced_at": row[0] if row else None, "versions": VERSIONS,
+            "precryption": self.precryption.for_host(host["ip"])}, default=text))
         found = [c["title"] for c in host["checks"] if c["state"] in ("suspected", "weakness")]
         ai = snapshot["assessment"]
         about = {"findings": found, "ai": ai["status"] if ai else "not run",
@@ -942,7 +953,8 @@ def handler(data, port):
             local = {f"127.0.0.1:{port}", f"localhost:{port}"}
             origin = urlsplit(self.headers.get("Origin", ""))
             if (self.headers.get("Host") not in local or origin.scheme != "http" or origin.netloc not in local
-                    or self.headers.get("Content-Type") != "application/json" or self.path not in ("/api/ask", "/api/decide", "/api/report")):
+                    or self.headers.get("Content-Type") != "application/json" or self.path not in
+                    ("/api/ask", "/api/decide", "/api/report", "/api/precryption/start", "/api/precryption/stop")):
                 return self.reply(403, "text/plain", b"Not allowed")
             code = 200
             try:
@@ -952,6 +964,12 @@ def handler(data, port):
                 body = json.loads(self.rfile.read(size))
                 if not isinstance(body, dict):
                     raise ValueError
+                if self.path == "/api/precryption/start":
+                    answer = data.precryption.start(body)
+                    return self.reply(200, "application/json", json.dumps(answer).encode())
+                if self.path == "/api/precryption/stop":
+                    data.precryption.stop()
+                    return self.reply(200, "application/json", b'{"ok":true}')
                 if self.path in ("/api/decide", "/api/report"):
                     answer = data.decide(body) if self.path == "/api/decide" else data.report(body)
                     return self.reply(200, "application/json", json.dumps(answer).encode())

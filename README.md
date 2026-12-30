@@ -1,5 +1,24 @@
 # ETA-Hunter
 
+## Dashboard selective Precryption
+
+The Precryption page in `eta_dashboard.py` is **disabled for real FM systems**.
+Only the isolated fake FM used by the tests has an adapter. Enabling real
+collection requires a verified FM contract and independently enforced expiry;
+setting environment variables alone cannot enable it.
+
+The lab gate is `ETA_PRECRYPTION=lab`. Its configuration uses `FM_URL`,
+`FM_TOKEN`, `FM_CA_FILE`, `FM_SESSION_ID`, and `FM_SOURCE_IP`. The dashboard
+never returns or saves the token. Collection records contain the self-reported
+analyst, reason, flow, state, and times, not decrypted content. Existing saved
+reports are unchanged; new reports include the recorded state and times.
+Only explicitly verified TCP metadata is eligible. Some older findings and
+application-labelled records do not retain enough transport information and
+are therefore ineligible until re-established with verified TCP metadata.
+
+The tests use a loopback HTTPS fake with certificate verification. They do not
+validate an FM API, real deployment, VM capture, or a production watchdog.
+
 For live-only service checks, component-specific startup and the approved HTTPS
 capture procedure, see [Live readiness](docs/LIVE_READINESS.md). That procedure
 does not use the synthetic demo traffic described below.

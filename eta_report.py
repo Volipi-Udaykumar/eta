@@ -114,8 +114,18 @@ def render(s):
         if s["sessions"] else "<p>None in this period.</p>"))
     if s["more_sessions"]:
         b.append(f'<p class="dim">{s["more_sessions"]} more are not listed here.</p>')
-    b.append("<h2>Precryption</h2><p>Not requested. No decrypted content was collected or used. "
-             "This does not mean the content was harmless.</p>")
+    precryption = s.get("precryption") or []
+    b.append("<h2>Precryption</h2>")
+    if precryption:
+        b.append(table(["State", "Requested", "Started", "Deadline", "Ended"], [
+            [r["state"], when(r["requested_at"]), when(r["started_at"]), when(r["expires_at"]),
+             when(r["ended_at"])] for r in precryption]))
+        if any(r["state"] == "stop_failed" for r in precryption):
+            b.append('<p class="warn">Urgent: a collection stop could not be verified.</p>')
+        b.append("<p>No decrypted content is saved in this report.</p>")
+    else:
+        b.append("<p>Not requested. No decrypted content was collected or used. "
+                 "This does not mean the content was harmless.</p>")
     b.append("<h2>Limits of this report</h2><ul><li>Findings are suspected. The metadata source is not independently verified.</li>"
              "<li>Metadata shows who talked, when and how much. It does not show content, processes or users.</li>"
              "<li>There are no user logins yet, so the report does not say who made each decision.</li></ul>")

@@ -12,6 +12,7 @@ import eta_playbooks as library
 from eta_engine import MetadataRecord, StoredFlow
 from eta_report import render
 from eta_precryption import Precryption
+from eta_uctv import UctvAgent
 from eta_search import PlaybookSearch
 from eta_rules import HYGIENE, evaluate_rules, support
 from eta_hunt import DETECTORS, HuntConfig, evaluate
@@ -20,7 +21,7 @@ ROOT = Path(__file__).resolve().parent
 WINDOW, BASELINE = timedelta(minutes=60), timedelta(hours=24)
 GATEWAYS = {"172.20.0.1", "172.21.0.1"}
 STEP, KEEP = timedelta(minutes=30), timedelta(hours=48)
-CHECKS = 4  # raise when the checks change, so saved findings are calculated again
+CHECKS = 5  # raise when the checks change, so saved findings are calculated again
 # Priority rule v2. A new fingerprint alone is low: the JA3 playbook asks for supporting behaviour.
 PRIORITY = {"data_exfiltration": 3, "dns_tunneling": 3, "multi_stage": 3, "c2_beaconing": 2,
             "low_slow_exfiltration": 2, "dga": 2, "encrypted_tunnel": 2, "network_discovery": 2,
@@ -257,7 +258,7 @@ class Data:
                     seconds REAL);""")
             if db.execute("PRAGMA user_version").fetchone()[0] != CHECKS:
                 db.executescript(f"DELETE FROM hits; DELETE FROM scanned; PRAGMA user_version={CHECKS};")
-        self.precryption = Precryption(self.notes, self.alerts)
+        self.precryption = Precryption(self.notes, self.alerts, UctvAgent())
         self.precryption.recover()
 
     def memory(self):
@@ -580,7 +581,7 @@ class Data:
         for alert in alerts:
             alert["precryption_reason"] = reason or self.precryption.alert_reason(alert)
         return {**out, **(state or {}), "alerts": alerts, "timeline": self.timeline(), "progress": self.progress,
-                "precryption": {"reason": reason, "current": self.precryption.current()},
+                "precryption": {"reason": reason, "current": self.precryption.current(), "past": self.precryption.rows()},
                 "assessed": self.assessments(state["end"]) if state else {}, "used": self.used(),
                 "playbooks": {"count": len(self.library), "problems": self.library_problems, "search": self.search.status}, **self.saved()}
 
@@ -942,6 +943,8 @@ def handler(data, port):
                         return self.reply(400, "application/json", json.dumps({"error": str(exc)}).encode())
                 elif url.path == "/api/overview":
                     body = data.overview(when)
+                elif url.path == "/api/precryption/content":
+                    body = data.precryption.content(query.get("id", ["0"])[0])
                 elif url.path == "/api/sessions":
                     body = data.sessions(query.get("ip", [""])[0], when)
                 else:

@@ -2,22 +2,21 @@
 
 ## Dashboard selective Precryption
 
-The Precryption page in `eta_dashboard.py` is **disabled for real FM systems**.
-Only the isolated fake FM used by the tests has an adapter. Enabling real
-collection requires a verified FM contract and independently enforced expiry;
-setting environment variables alone cannot enable it.
+Off by default. For the lab, with made-up data only:
 
-The lab gate is `ETA_PRECRYPTION=lab`. Its configuration uses `FM_URL`,
-`FM_TOKEN`, `FM_CA_FILE`, `FM_SESSION_ID`, and `FM_SOURCE_IP`. The dashboard
-never returns or saves the token. Collection records contain the self-reported
-analyst, reason, flow, state, and times, not decrypted content. Existing saved
-reports are unchanged; new reports include the recorded state and times.
-Only explicitly verified TCP metadata is eligible. Some older findings and
-application-labelled records do not retain enough transport information and
-are therefore ineligible until re-established with verified TCP metadata.
+    python3 scripts/test_precryption.py       # checks the whole path once
+    ETA_PRECRYPTION=lab python3 start_eta.py  # turns the button on
 
-The tests use a loopback HTTPS fake with certificate verification. They do not
-validate an FM API, real deployment, VM capture, or a production watchdog.
+**Start** on the Precryption page sends `eta_uctv_agent.py` to the Docker VM that owns the container, over
+the existing SSH keys. On the VM it checks the state and the number of containers, sets a 5-minute stop timer,
+starts a second filter, and only then turns Precryption on for one container, destination and port.
+The timer runs on the VM, so it stops even if the Mac or the dashboard does not. A stop that cannot be
+verified is shown as urgent and tried again every 30 seconds.
+
+Only the chosen flow is saved, in `data/live/findings.sqlite3`, after passwords, cookies and tokens are
+hidden. Reports list collections but never contain the content. The path from the VM to the V Series is
+not encrypted, so do not use this with real data. This controls the UCT-V agent directly; FM does not know about
+it, and an FM deploy can change it, so do not deploy during a collection.
 
 For live-only service checks, component-specific startup and the approved HTTPS
 capture procedure, see [Live readiness](docs/LIVE_READINESS.md). That procedure

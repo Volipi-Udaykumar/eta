@@ -15,7 +15,7 @@
     "periodic"
   ],
   "meaning": "A program on this host contacts the same destination at a steady interval. Malware does this to ask for orders. Many normal programs do it too.",
-  "when_it_applies": "At least {min_gaps} gaps between connections in the hour and in the history, with timing that varies {beacon_cv_percent}% or less.",
+  "when_it_applies": "At least {min_gaps} gaps between connections in the hour and in the history, with timing that varies {beacon_cv_percent}% or less. Uneven or slower timing also counts when {rhythm_share_percent}% of at least {rhythm_gaps} gaps over several hours are close to the usual gap.",
   "required_observations": [
     "start time of every session",
     "destination and port",

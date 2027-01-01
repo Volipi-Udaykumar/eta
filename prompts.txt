@@ -1,0 +1,422 @@
+in our company we have gigamin insights ai chat bot in which they are using this things propmmt . in these take few things which can suit for our project and make ai understand better has we discussed we are using rag with playbooks and our company using the Insights RAG PRD specifies reference material such as MITRE ATT&CK detection guidance, D3FEND countermeasures, OWASP, and the AMI/AMX dictionary. and if u need add some more playbooks just i need better accuracy wit behavaiour analaysis if any thing we can find through python then swift to python to reduce model gpu cost 
+
+authentication_anomalies.txt
+
+Find authentication anomalies
+
+Analyze:
+- Authentication attempts to multiple servers from the same host
+- Unusual number of login attempts per account or host or authentication services
+
+Actionable Outputs:
+- Executive summary with total number of hosts with authentication anomalies and top 5 highest-risk issues
+- Authentication anomalies findings table; for each finding output only: Application Name | Source → Destination | Severity | Reason | Action | MITRE ATT&CK
+- Key Observations (3-5 bullets)
+- Recommendations (3-5 bullets)
+
+Output Constraints:
+- Reason column: max 15 words per row
+- MITRE ATT&CK column: technique ID only (e.g., T1568.002), no descriptions
+- Apply consistent MITRE mapping — same behavior pattern = same technique across all findings.
+
+Time Range:
+- Last 2hrs
+
+beaconing_behavior.txt
+
+ind Beaconing Behavior
+
+Analyze:
+- Fixed payload sizes: Look for flows where the source-byte or destination-byte fields remain consistent across multiple sessions to the same destination
+- Asymmetric payload ratios: High counts of outbound packets with minimal inbound response data
+- Geographic analysis: Look for flows going to unusual countries
+- DNS query spikes: Monitor for a high volume of DNS queries to the same domain or a series of dynamically generated domains
+- TLS fingerprinting: analyze metadata fields like JA3/JA3s or JA4S to fingerprint the server side of a TLS handshake. If a common host suddenly connects to an unknown server with a unique, suspicious TLS configuration it would indicate beaconing
+- Non-standard port usage: Look for flows where the application name and expected port do not match the actual destination port
+
+Actionable Outputs:
+- Executive summary with total number of hosts with Beaconing Behavior
+- Strictly List top 5 highest-risk issues for each and every indicators mentioned above
+- Suspected Hosts Table with Beaconing Behavior. Include only: Source IP | Destination IP | Port | Severity | Reason | MITRE ATT&CK
+- Key Observations (3-5 short bullets, one line each)
+- Recommendations (3-5 short bullets, one line each)
+
+Output Constraints:
+- Reason column: max 15 words per row
+- MITRE ATT&CK column: technique ID only (e.g., T1568.002), no descriptions
+- Apply consistent MITRE mapping — same behavior pattern = same technique across all findings.
+
+Time Range:
+- Last 2hrs
+
+dga_communication.txt
+Detect potential Domain Generation Algorithm (DGA) communication patterns from network metadata that may indicate Command & Control (C2) activity
+
+Analyze:
+- High numbers of NXDOMAIN responses and unique domain names from single sources
+- Domain names with random strings and unusual characters
+- Traffic to unusual domains
+
+Actionable Outputs:
+- Executive summary with top 5 highest-risk issues
+- Suspected DGA Hosts Table. Include only: Source IP | Destination Domain | Query Count | Severity | Reason | MITRE ATT&CK
+- Evidence Summary
+- Key Observations (3-5 short bullets, one line each)
+- Recommendations (3-5 short bullets, one line each)
+
+Output Constraints:
+- Reason column: max 15 words per row
+- MITRE ATT&CK column: technique ID only (e.g., T1568.002), no descriptions
+- Apply consistent MITRE mapping — same behavior pattern = same technique
+
+Time Range:
+- Last 2hrs
+
+encrypted_traffic_analysis.txt
+
+ind encrypted traffic anomalies indicating weak TLS, certificate issues, or Command & Control (C2).
+
+INDICATORS:
+- Deprecated TLS/SSL versions like SSLv3, TLS 1.0, TLS 1.1
+- Weak cipher suites (e.g. RC4, 3DES, export-grade) across all TLS versions
+- Certificate anomalies: a). Expired Certificates. b). self-signed c). Untrusted
+- SNI mismatches where the Server Name Indication does not match the certificate
+- Beaconing: periodic, low-variance-interval connections (any volume; external or internal destinations)
+- JA3/JA4 fingerprint anomalies — evaluate each SEPARATELY:
+  a) Diversity — multiple distinct JA3 from one source (possible malware / polymorphic C2)
+  b) Mismatch — the cipher set OR TLS version advertised in the JA3 differs from the actually negotiated cipher / protocol version (compare the JA3-advertised component against the negotiated value on its own field).
+- TLS on non-standard ports
+
+OUTPUT:
+- Executive summary: total hosts with anomalies.
+- Strictly List top 5 findings for each and every indicators mentioned above.
+- Findings columns only: Source IP | Destination IP| Issue Type | Severity | Reason (≤15 words).
+- Treat every indicator as a SEPARATE finding set — never merge related indicators into one.
+- Key Observations: 3–5 one-line bullets.
+- Recommendations: 3–5 one-line bullets.
+- Use JA3/JA4 for scoring only; never print hash values.
+
+SEVERITY (*MANDATORY*):
+- CRITICAL: known-malware JA3 (Cobalt Strike, Metasploit) or 4+ distinct fingerprints from one source
+- HIGH: 3+ distinct fingerprints from one source, or suspicious JA4 to internal C2
+- MEDIUM: 2 distinct fingerprints with behavioral mismatch
+- LOW: single rare fingerprint to a legitimate external destination
+
+Time Range:
+- Last 2hrs
+
+gdpr_compliance.txt
+
+Find GDPR compliance violations from network metadata
+
+Analyze:
+- Unencrypted personal data flows using insecure protocols such as HTTP, FTP, Telnet, or SMTP without STARTTLS on segments where personal data systems reside
+- Weak or deprecated TLS/SSL versions such as SSLv3, TLS 1.0, or TLS 1.1 on services processing personal data
+- Weak cipher suites including RC4, 3DES, or export-grade ciphers on hosts handling personal data
+- Outbound flows from personal data systems to destinations in non-EU/EEA countries that may indicate unauthorized international transfers
+- Large or unusual outbound transfers from personal data systems to rare or external destinations
+- Connections to personal data systems from unexpected sources, unusual hours, or unapproved networks
+- Expired, self-signed, or untrusted certificates on services processing EU personal data
+- TLS on non-standard ports (app/port mismatch, e.g. HTTPS on 8080/8443) on services handling personal data — possible covert channel
+
+Actionable Outputs (strict):
+- Executive summary with total number of GDPR compliance issues
+- Strictly List top 5 highest-risk violations for each and every indicators mentioned above
+- GDPR findings table; include only: Source → Destination | GDPR Article | Issue Type | Severity | Reason | Recommendation
+- Reason and Recommendation column: max 15 words per row
+- Key Observations (3-5 bullets)
+- Recommendations (3-5 bullets)
+
+GDPR-Specific Guardrail:
+
+Classification Rules:
+- Do not assume GDPR scope, personal data processing, EU data subject involvement, or cross-border transfer violation unless explicitly evidenced in metadata
+- Treat IP ranges, app names, hostnames, geo-locations, protocols, destinations, transfer volume, and timing as indicators only — not proof of personal data relevance
+- If personal data scope is not explicit in metadata, label the finding as "Potential GDPR scope - Needs validation"
+
+Evidence Threshold:
+- Mark a finding as confirmed GDPR-relevant only if metadata explicitly shows at least one of:
+  - Application, segment, hostname, or asset tag identifying personal data, EU user data, or PII processing scope
+  - System labels showing GDPR zone, EU data store, personal data processor, or data subject context
+  - Certificate subject, service label, or asset metadata identifying EU personal data service context
+- If evidence threshold is not met, label as "Potential GDPR scope - Needs validation"
+
+Reasoning Constraints:
+- Do not infer GDPR applicability from: private IP ranges, app names, hostnames, geo-locations, cloud destinations, large transfers, or cross-segment traffic alone
+- Distinguish clearly between: confirmed technical control weakness vs suspected GDPR relevance requiring validation
+- If metadata proves only the technical weakness, describe only that; do not claim personal data relevance
+
+Prohibited Phrases (unless metadata explicitly proves):
+- "personal data exposure", "EU data subject", "GDPR violation", "unauthorized transfer", "data breach"
+
+Time Range:
+- Last 2hrs
+
+hipaa_compliance.txt
+Find HIPAA compliance violations from network metadata
+
+Analyze:
+- Unencrypted ePHI flows using insecure protocols such as HTTP, FTP, Telnet, or SMTP without STARTTLS on segments where electronic Protected Health Information may traverse
+- Weak or deprecated TLS/SSL versions such as SSLv3, TLS 1.0, or TLS 1.1 on healthcare application services
+- Weak cipher suites including RC4, 3DES, or export-grade ciphers on hosts handling health records
+- Unusual authentication attempts or connections to ePHI systems from unexpected sources or during off-hours
+- Large outbound flows from healthcare systems to external or rare destinations that may indicate unauthorized ePHI disclosure
+- Missing or expired certificates on systems hosting patient data portals
+- Flows between ePHI segments and general-purpose or guest networks that violate isolation controls
+
+Actionable Outputs (strict):
+- Executive summary with total number of HIPAA compliance issues and top 5 highest-risk violations
+- HIPAA findings table; include only: Source → Destination | HIPAA Safeguard | Issue Type | Severity | Reason | Recommendation
+- Reason and Recommendation column: max 15 words per row
+- HIPAA Safeguard column: technique ID  (e.g., §164.308(a)(1))
+- Key Observations (3-5 bullets)
+- Recommendations (3-5 bullets)
+
+HIPAA-Specific Guardrail:
+
+Classification Rules:
+- Do not assume HIPAA scope, ePHI exposure, healthcare system, patient portal, or PHI segment membership unless explicitly evidenced in metadata
+- Treat IP ranges, app names, hostnames, protocols, destinations, transfer volume, and timing as indicators only — not proof of healthcare relevance
+- If healthcare scope is not explicit in metadata, label the finding as "Potential HIPAA scope - Needs validation"
+
+Evidence Threshold:
+- Mark a finding as confirmed HIPAA-relevant only if metadata explicitly shows at least one of:
+  - Application, segment, hostname, or asset tag identifying healthcare, patient, clinical, medical, or ePHI scope
+  - System labels showing patient portal, EHR/EMR, medical records, or healthcare application role
+  - Certificate subject, service label, or asset metadata identifying healthcare service context
+- If evidence threshold is not met, label as "Potential HIPAA scope - Needs validation"
+
+Reasoning Constraints:
+- Do not infer HIPAA applicability from: private IP ranges, app names, hostnames, cloud destinations, large transfers, or cross-segment traffic alone
+- Distinguish clearly between: confirmed technical control weakness vs suspected HIPAA relevance requiring validation
+- If metadata proves only the technical weakness, describe only that; do not claim healthcare relevance
+
+Prohibited Phrases (unless metadata explicitly proves):
+- "ePHI exposure", "healthcare system", "patient portal", "PHI segment", "HIPAA violation", "unauthorized disclosure"
+
+Time Range:
+- Last 2hrs
+
+insecure_protocols.txt
+Find insecure protocols used from the network metadata
+
+Analyze:
+- Insecure protocols by application name
+- Example application names include http, ftp, telnet
+
+Actionable Outputs:
+- Executive summary with total number of insecure protocol instances and top 5 highest-risk issues
+- Insecure protocol findings table; for each finding output only: Protocol | Source → Destination | Severity | Reason | Action
+
+Time Range:
+- Last 2hrs
+
+ioc_correlation.txt
+
+Correlate across multiple Network-Based Indicators of Compromise (IoCs) to surface hosts exhibiting overlapping suspicious behaviors that may warrant deeper investigation.
+
+Inputs:
+- Threat_intel_ips: {{threat_intel_ips}} (comma separated IP addresses)
+
+Analyze:
+- Unusual DNS activity: a high proportion of NXDOMAIN responses, or DGA-like (algorithmically generated) domains queried by individual hosts
+- Potential C2 indicators (evaluate each sub-signal separately):
+   a). periodic beaconing — low-rate, regularly-timed, encrypted sessions to a small fixed set of outside servers
+   b). connections on non-standard ports — encrypted or unrecognised services on ports unusual for that traffic
+- Network anomalies: large, sustained outbound flows to a single destination (bulk staging/exfiltration)
+- Threat intelligence correlation: destination IPs or domains matching the known-bad flagged IPs provided (Threat_intel_ips), or records carrying an explicit malicious label
+- Multi-signal convergence: hosts appearing in two or more of the above categories
+
+Actionable Outputs:
+- Report each category independently; where a category has distinct sub-signals, evaluate each before rolling up. Never skip a requested category or sub-signal.
+- Complete all category and sub-signal assignments before correlation, severity, or top-5 ranking.
+- Executive summary: total hosts exhibiting correlated IoCs (all hosts with two or more categories) and the top 5 highest-risk hosts
+- Correlated IoC Findings Table for every host with two or more categories: Source IP | IoC Categories Matched | Destination IP/Domain | Port | Severity | Reason | MITRE ATT&CK
+- Evidence Summary: for each top host, the specific signals observed with supporting data points
+- Key Observations (3-5 short bullets, one line each)
+- Recommended Next Steps (3-5 short bullets, one line each) — investigation starting points, not conclusions
+- MITRE mapping: DNS DGA = T1568.002 · C2 beaconing = T1071.001 · non-standard-port TLS = T1571 · bulk outbound data = T1048 · threat-intel connection = T1071.001
+
+Output Constraints:
+- Reason column: max 15 words per row
+- MITRE ATT&CK column: technique ID only, no descriptions
+- Do not use behavioral suspicion alone to satisfy the Threat Intelligence category
+- Do not conclude compromise — present correlated signals as starting points for deeper investigation
+
+Severity is based on number of overlapping IoC categories (DNS, C2, Network Anomalies, TI): 1 = Low, 2 = Medium, 3–4 = Critical
+
+Time Range:
+- Last 2hrs
+
+ioc_hunt.txt
+
+Perform a retrospective hunt for one network-observable indicator (IOC) across available network telemetry to answer: "Were we exposed, and when?"
+
+Objective:
+Determine whether ioc_value appeared within the requested time_range, identify affected internal hosts, and establish the earliest and latest observed timestamps.
+
+Inputs:
+- ioc_type: {{ioc_type}} (ip | domain | url | ja3 | ja4 | ja4+ | ssl_cert | user_agent)
+- ioc_value: {{ioc_value}}
+- time_range: {{time_range}} (relative lookback such as 2h, 14h, 14d or 30d, or an absolute start/end range)
+- scope: {{scope}} (all | subnet | ip)
+- scope_value: {{scope_value}} (required only when scope is subnet or ip)
+- max_affected_hosts: {{max_affected_hosts}} (default 10, up to 20)
+- max_match_events: {{max_match_events}} (default 10, up to 20)
+
+Validation:
+- Validate inputs before searching; accept only IOC types the telemetry supports.
+- When scope is subnet or ip, require scope_value and apply it as a filter.
+- A negative result outside the actual coverage window is not proof of non-exposure.
+
+Matching (format-agnostic):
+- Match ioc_value only against the field(s) semantically relevant to ioc_type (IP -> address fields, domain -> DNS/domain, url -> HTTP URL, ja3/ja4/ja4+ -> TLS fingerprint, ssl_cert -> certificate subject/issuer, user_agent -> user-agent).
+- Record the exact field name and matched value for each hit.
+- Deduplicate affected hosts by victim IP; match_count = number of matched records, not hosts.
+- Preserve null for any unavailable attribute.
+
+Output (concise):
+1. Summary - Found: Yes/No | match_count | exposure window earliest_seen to latest_seen | actual coverage only if it differs from the requested time_range.
+2. Affected Hosts (<= max_affected_hosts): Victim IP | Hostname (If available) | First Seen | Last Seen | Severity
+3. Match Events (<= max_match_events): Timestamp | Victim IP | Remote IP | Protocol | Port | Application | Bytes | Match Detail | MITRE ATT&CK
+4. Key Observations: 2-4 short evidence-based bullets.
+5. Recommendations: 2-4 short investigation starting points, not conclusions.
+
+pci_dss_compliance.txt
+
+Find PCI-DSS compliance violations from network metadata
+
+Analyze:
+- Unencrypted data flows using insecure protocols such as HTTP, FTP, or Telnet on segments where payment-related traffic may traverse
+- Weak or deprecated TLS/SSL versions such as SSLv3, TLS 1.0, or TLS 1.1 on payment-related services
+- Weak cipher suites including RC4, 3DES, or export-grade ciphers on payment-related hosts
+- Unauthorized cross-segment traffic between cardholder-data-related subnets and out-of-scope networks
+- Hosts exposing non-essential ports or services beyond expected payment processing use
+- Expired, self-signed, or untrusted certificates on payment-facing services
+- Administrative access patterns over insecure channels to payment-related hosts
+
+Actionable Outputs (strict):
+- Executive summary with total number of PCI-DSS compliance issues and top 5 highest-risk violations
+- PCI-DSS findings table; include only: Source → Destination | PCI-DSS Requirement | Issue Type | Severity | Reason | Recommendation
+- Reason and Recommendation column: max 15 words per row
+- Key Observations (3-5 bullets)
+- Recommendations (3-5 bullets)
+
+PCI-Specific Guardrail:
+
+Classification Rules:
+- Do not assume PCI scope, cardholder data environment (CDE) membership, CHD exposure, or payment-facing role unless explicitly evidenced in metadata
+- Treat IP ranges, app names, hostnames, protocols, destinations, transfer volume, and timing as indicators only — not proof of payment relevance
+- If payment scope is not explicit in metadata, label the finding as "Potential PCI scope - Needs validation"
+
+Evidence Threshold:
+- Mark a finding as confirmed PCI-relevant only if metadata explicitly shows at least one of:
+  - Application, segment, hostname, or asset tag identifying payment, cardholder, POS, or transaction processing scope
+  - System labels showing payment gateway, card processing, PCI zone, or CDE membership
+  - Certificate subject, service label, or asset metadata identifying payment service context
+- If evidence threshold is not met, label as "Potential PCI scope - Needs validation"
+
+Reasoning Constraints:
+- Do not infer PCI applicability from: private IP ranges, app names, hostnames, cloud destinations, large transfers, or cross-segment traffic alone
+- Distinguish clearly between: confirmed technical control weakness vs suspected PCI relevance requiring validation
+- If metadata proves only the technical weakness, describe only that; do not claim payment relevance
+
+Prohibited Phrases (unless metadata explicitly proves):
+- "cardholder data exposure", "CDE", "payment segment", "PCI violation", "unauthorized access"
+
+Time Range:
+- Last 2hrs
+
+port_activity.txt
+Find port spoofing, port profiling, port scanning, and port sweeping activity.
+
+For port spoofing analyze:
+- Applications or protocols running on ports inconsistent with their standard port (e.g. SSH on 53 or 443, HTTP on 22, DNS on 443); ignore well-known services on their standard ports.
+- Include unclassified/unknown traffic — spoofed or tunneled sessions are often unrecognized by the classifier, so do not limit to identified applications.
+
+For port profiling analyze:
+- A single source reaching many DISTINCT destination ports (signal = port DIVERSITY / distinct-port count — scattered/service ports, NOT a contiguous range) across one or more hosts in a short timeframe.
+- High volumes of TCP RST or ICMP port-unreachable responses, indicating probes against closed ports.
+
+For port scanning analyze:
+- A single source probing many ports CONCENTRATED on one or a few targets — typically a CONTIGUOUS/sequential port range (vertical scan).
+
+For port sweeping analyze:
+- A single source probing the SAME single (constant) port across many distinct targets — the port is fixed, only the destinations vary (horizontal).
+
+Response Format:
+- Executive summary with total number of hosts participating in this activity and top 5 highest-risk issues
+- Findings table; for each finding output only: Host | Source → Destination | Severity | Reason | MITRE ATT&CK
+
+Output Constraints:
+- Analyze each indicator independently; a single source may show more than one. Report both prominent and lower-level activity — do not surface only the highest-volume sources.
+- Strictly List top 5 highest-risk issues for each and every indicators mentioned above
+- Reason column: max 15 words per row
+- MITRE ATT&CK column: technique ID only (e.g., T1568.002), no descriptions
+- Apply consistent MITRE mapping — same behavior = same technique across all findings
+
+Time Range:
+- Last 2hrs
+
+port_protocol_mismatch.txt
+Find Port-Protocol mismatch tunnelling traffic over well-known ports eg: SSH over HTTP.
+
+Analyze:
+- Traffic flows with protocol mismatches using application name and destination port
+- External destinations contacted with protocol mismatches
+- TLS consistency checks for port 443 and mismatches with SNI and application name
+
+Actionable Outputs:
+- Executive summary with total number of hosts with port-protocol mismatch and top 5 highest-risk issues
+- Port-Protocol mismatch findings table. Include only: Source IP | Destination IP | App Name | Port | Expected Port | Severity | Reason | MITRE ATT&CK
+- Key Observations (3-5 bullets)
+- Recommendations (3-5 bullets)
+
+Output Constraints:
+- Reason column: max 15 words per row
+- MITRE ATT&CK column: technique ID only (e.g., T1568.002), no descriptions
+- Apply consistent MITRE mapping — same behavior pattern = same technique across all findings.
+
+Time Range:
+- Last 2hrs
+
+unusual_outbound_traffic.txt
+Find unusual outbound traffic
+
+Analyze:
+- Flows with unusually large volume(more than 200MB) of source traffic to external destinations
+- Rare external destinations
+- Abnormal upload to download ratios (e.g., 10:1 or higher indicating data exfiltration)
+
+Actionable Outputs:
+- Executive summary with top 5 highest-risk issues
+- Unusual outbound traffic findings table. Include only: Source IP | Destination IP | Volume | Upload:Download Ratio | Severity | Reason | MITRE ATT&CK
+- Key Observations (3-5 bullets)
+- Recommendations (3-5 bullets)
+
+Output Constraints:
+- Reason column: max 15 words per row
+- MITRE ATT&CK column: technique ID only (e.g., T1568.002), no descriptions
+- Apply consistent MITRE mapping — same behavior pattern = same technique
+
+Time Range:
+- Last 2hrs
+
+weak_insecure_ssl_usage.txt
+Find weak or insecure SSL/TLS usage
+
+Analyze:
+- Weak or deprecated ciphers in use
+- Expired or soon-to-expire SSL/TLS certificates
+- TLS/SSL protocol versions that are insecure
+- TLS/SSL Certificates that are self-signed or invalid
+
+Actionable Outputs:
+- Executive summary with total number of hosts and top 5 highest-risk issues
+- Findings table with: Host Name | Severity | Reason | Action
+
+Time Range:
+- Last 2hrs
+
+
+

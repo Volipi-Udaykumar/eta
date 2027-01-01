@@ -15,7 +15,7 @@
     "ratio"
   ],
   "meaning": "This host sent much more data out than it normally does. That can be stolen data. It can also be a backup.",
-  "when_it_applies": "One session of {min_tx_mb} MB or more that is {outbound_share_percent}% upload and far above this service's own history, or {upload_mb} MB or more to one destination with at least {upload_ratio} times more upload than download.",
+  "when_it_applies": "One session of {min_tx_mb} MB or more that is {outbound_share_percent}% upload and far above this service's own history, or {upload_mb} MB or more to one destination with at least {upload_ratio} times more upload than download. Smaller uploads to one destination are added up for the hour.",
   "required_observations": [
     "uploaded and downloaded bytes",
     "session duration",

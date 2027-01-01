@@ -14,7 +14,7 @@
     "entropy"
   ],
   "meaning": "This host asked for many long, random-looking DNS names. Data can be hidden inside such names, because DNS is allowed almost everywhere.",
-  "when_it_applies": "At least {dns_unique_labels} different names in the hour, with a label of {dns_label_length} or more characters that looks random.",
+  "when_it_applies": "At least {dns_unique_labels} different names in the hour, with a label of {dns_label_length} or more characters that looks random. Shorter or slower random names under one domain are added up over {dns_hours} hours.",
   "required_observations": [
     "DNS query name",
     "DNS history for this host",

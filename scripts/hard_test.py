@@ -69,7 +69,7 @@ folder.mkdir(mode=0o755)
 for name, data in FILES.items():
     (folder / name).write_bytes(base64.b64decode(data))
 done = subprocess.run([sys.executable, str(folder / "pair_tls_supervisor.py"), "--start", "--state", FOLDER + "/state",
-    "--role", ROLE, "--pairs", "10", "--profile", "hard", "--seed", "42", "--max-seconds", str(LIMIT),
+    "--role", ROLE, "--pairs", "10", "--profile", "hard", "--seed", SEED, "--max-seconds", str(LIMIT),
     "--start-at", str(BEGIN), "--ca", TLS[1], "--cert", TLS[2], "--key", TLS[3]], capture_output=True, text=True)
 print(json.dumps({"ok": done.returncode == 0, "say": (done.stdout + done.stderr).strip()[-400:]}))
 '''
@@ -114,6 +114,7 @@ def status(args, run, action="status"):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("start", "check", "status", "stop"))
+    parser.add_argument("--pattern", type=int, choices=(1, 2), default=2, help="2 is the new pattern, 1 repeats the first test")
     parser.add_argument("--jump", default="ubuntu@10.115.202.208")
     parser.add_argument("--key", default="~/Documents/keys/openstack-230.pem")
     args = parser.parse_args()
@@ -138,13 +139,13 @@ def main():
     if args.action == "check":
         return 0
     begin = (int(time.time()) + 240) // 60 * 60 + 60
-    run = {"start": begin, "folder": f"{LAB}/hard-{begin}"}
+    run = {"start": begin, "folder": f"{LAB}/hard-{begin}", "seed": 41 + args.pattern}
     payload = {f: base64.b64encode((ROOT / "scripts" / f).read_bytes()).decode() for f in FILES}
     started = []
     for role in VMS:
         tls = next(t for t in found[role]["tls"] if t[0] == common[0])
         try:
-            got = remote(args, role, START, FOLDER=run["folder"], FILES=payload, ROLE=role, LIMIT=LIMIT, BEGIN=begin, TLS=tls)
+            got = remote(args, role, START, FOLDER=run["folder"], FILES=payload, ROLE=role, LIMIT=LIMIT, BEGIN=begin, TLS=tls, SEED=str(run["seed"]))
         except (RuntimeError, ValueError, subprocess.SubprocessError) as exc:
             got = {"ok": False, "say": str(exc)}
         if not got["ok"]:
@@ -162,7 +163,7 @@ def main():
     SAVED.write_text(json.dumps(run))
     (ROOT / "data/lab/hard-start.txt").write_text(str(begin))
     clock = lambda t: datetime.fromtimestamp(t).strftime("%d %b %H:%M")
-    print(f"STARTED on both VMs.\n  normal traffic from {clock(begin)}\n  attacks from {clock(begin + PROFILES['hard'][0])}"
+    print(f"STARTED on both VMs, pattern {args.pattern}.\n  normal traffic from {clock(begin)}\n  attacks from {clock(begin + PROFILES['hard'][0])}"
           f"\n  ends at {clock(begin + LENGTH)}\nWaiting for the first sessions, about {max(1, round((begin + 120 - time.time()) / 60))} minutes.", flush=True)
     time.sleep(max(0, begin + 120 - time.time()))
     good = status(args, run)

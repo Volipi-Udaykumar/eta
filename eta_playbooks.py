@@ -3,6 +3,7 @@ import hashlib, json, math, re
 from collections import Counter
 from pathlib import Path
 
+from eta_behaviour import LIMITS as BEHAVIOUR
 from eta_hunt import HuntConfig
 from eta_rules import LIMITS
 
@@ -25,7 +26,9 @@ def settings():
               "destination_ports": c.destination_ports, "tunnel_minutes": c.tunnel_seconds / 60,
               "tunnel_percent": c.tunnel_imbalance * 100, "correlation_minutes": c.correlation_seconds / 60,
               "upload_mb": LIMITS["upload_bytes"] / 1e6, "upload_ratio": LIMITS["upload_ratio"], "ja3_count": LIMITS["ja3_count"],
-              "ja3_above_usual": LIMITS["ja3_above_usual"], "dns_failed_percent": LIMITS["dns_failed_share"] * 100}
+              "ja3_above_usual": LIMITS["ja3_above_usual"], "dns_failed_percent": LIMITS["dns_failed_share"] * 100,
+              "rhythm_gaps": BEHAVIOUR["rhythm_gaps"], "rhythm_share_percent": BEHAVIOUR["rhythm_share"] * 100,
+              "dns_hours": BEHAVIOUR["dns_hours"]}
     return {k: f"{v:.10g}" for k, v in values.items()}
 
 

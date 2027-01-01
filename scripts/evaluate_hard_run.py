@@ -12,17 +12,22 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from eta_engine import Store
 from eta_hunt import DETECTORS
 from evaluate_lab_run import NETS, host_result
-from pair_tls_profiles import HARD, PROFILES, schedule
+from pair_tls_profiles import PROFILES, cases, schedule
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", default=str(ROOT / "data/live/eta.sqlite3"))
     parser.add_argument("--start", type=int, help="start time; read from data/lab/hard-start.txt if left out")
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--seed", type=int, help="which pattern; read from the last run if left out")
     parser.add_argument("--json", default=str(ROOT / "data/lab/score-hard.json"))
+    parser.add_argument("--before", action="store_true", help="use only the first checks, to compare")
     args = parser.parse_args()
     start = args.start or int((ROOT / "data/lab/hard-start.txt").read_text())
+    saved = ROOT / "data/lab/hard-run.json"
+    if args.seed is None:
+        args.seed = json.loads(saved.read_text()).get("seed", 42) if saved.is_file() and not args.start else 42
+    HARD = cases(args.seed)
     baseline, test = PROFILES["hard"]
     begin = datetime.fromtimestamp(start, timezone.utc)
     split = begin + timedelta(seconds=baseline)
@@ -42,10 +47,10 @@ def main():
             tls, dns = schedule("hard", args.seed, role, pair)
             planned += len(tls) + len(dns)
             ip = NETS[f"{role}_gen"] + str(pair + 1)
-            runs = [host_result(store, ip, begin, a, b) for a, b in hours]
+            runs = [host_result(store, ip, begin, a, b, args.before) for a, b in hours]
             captured += runs[-1][1]["baseline"] + runs[-1][1]["test"]
             results[role, pair] = [found for found, _ in runs]
-    print(f"HARD TEST, {begin.astimezone():%d %b %H:%M} to {hours[-1][1].astimezone():%d %b %H:%M}. "
+    print(f"HARD TEST {args.seed - 41}{', FIRST CHECKS ONLY' if args.before else ''}, {begin.astimezone():%d %b %H:%M} to {hours[-1][1].astimezone():%d %b %H:%M}. "
           f"Captured {captured:,} of {planned:,} planned sessions.")
     if captured < planned * .95:
         print("WARNING: more than 5% of the sessions are missing. Do not trust this score yet.")

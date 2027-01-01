@@ -9,9 +9,11 @@ from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 import eta_playbooks as library
-from eta_engine import MetadataRecord, StoredFlow
+from eta_behaviour import review, settle
+from eta_engine import MetadataRecord, StoredFlow, _session_flows
 from eta_report import render
-from eta_precryption import Precryption
+from eta_evidence import forecast, interval
+from eta_precryption import LIMIT, Precryption
 from eta_uctv import UctvAgent
 from eta_search import PlaybookSearch
 from eta_rules import HYGIENE, evaluate_rules, support
@@ -21,7 +23,7 @@ ROOT = Path(__file__).resolve().parent
 WINDOW, BASELINE = timedelta(minutes=60), timedelta(hours=24)
 GATEWAYS = {"172.20.0.1", "172.21.0.1"}
 STEP, KEEP = timedelta(minutes=30), timedelta(hours=48)
-CHECKS = 5  # raise when the checks change, so saved findings are calculated again
+CHECKS = 6  # raise when the checks change, so saved findings are calculated again
 # Priority rule v2. A new fingerprint alone is low: the JA3 playbook asks for supporting behaviour.
 PRIORITY = {"data_exfiltration": 3, "dns_tunneling": 3, "multi_stage": 3, "c2_beaconing": 2,
             "low_slow_exfiltration": 2, "dga": 2, "encrypted_tunnel": 2, "network_discovery": 2,
@@ -223,6 +225,18 @@ def explain(detector, o):
     return "The measured value passed the alert threshold."
 
 
+def measure(detector, why):
+    """The number an analyst accepted: seconds between beacon connections, or bytes uploaded. None for other checks."""
+    if detector in ("data_exfiltration", "low_slow_exfiltration", "upload_ratio"):
+        found = re.search(r"([\d,.]+) (MB|KB)", why or "")
+        return float(found[1].replace(",", "")) * (1e6 if found[2] == "MB" else 1e3) if found else None
+    return interval(detector, why)
+
+
+def unchanged(detector, value, accepted):
+    return abs(value / accepted - 1) <= .2 if detector == "c2_beaconing" else value <= 1.5 * accepted
+
+
 def reason(item):
     """The measurement reason, made specific where one code covers several causes."""
     code = str(item["measurement_reason"])
@@ -249,6 +263,8 @@ class Data:
                 CREATE TABLE IF NOT EXISTS scanned (ended TEXT PRIMARY KEY, sessions INTEGER);
                 CREATE TABLE IF NOT EXISTS decisions (ip TEXT, detector TEXT, ended TEXT, status TEXT, note TEXT,
                     made_at TEXT, PRIMARY KEY (ip, detector, ended));
+                CREATE TABLE IF NOT EXISTS accepted (ip TEXT, detector TEXT, dst TEXT, port INTEGER, value REAL, note TEXT,
+                    made_at TEXT, PRIMARY KEY (ip, detector, dst, port));
                 CREATE TABLE IF NOT EXISTS assessments (id INTEGER PRIMARY KEY, ip TEXT, ended TEXT, made_at TEXT,
                     status TEXT, answer TEXT);
                 CREATE INDEX IF NOT EXISTS assessments_host ON assessments (ip, ended);
@@ -316,13 +332,15 @@ class Data:
         by_id = {f.evidence_id: f.record for f in now}
         checks = []
         if ip not in GATEWAYS and now:
-            found = evaluate(now, past, split, end, HuntConfig(), history_start=begin)
+            found = evaluate(now, past, split, end, HuntConfig(max_findings=512), history_start=begin)
+            seen = review([f.record for f in _session_flows(now)], [f.record for f in _session_flows(past)], split)
             for d in DETECTORS:
                 items = [r for r in found if r["detector"] == d]
                 met = [r for r in items if r["threshold_exceeded"] is True]
                 clear = [r for r in items if r["threshold_exceeded"] is False or settled(r)]
                 why = sorted({reason(r) for r in items
                               if r["threshold_exceeded"] is None and not settled(r)})
+                met, extra, note = settle(d, met, by_id, seen)
                 used = [by_id[i] for m in met for i in m["supporting_evidence_ids"]["current"] if i in by_id]
                 if met and d == "tls_fingerprint":
                     new = {v for m in met for k in ("novel_ja3", "novel_ja3s") for v in m["observed"].get(k) or []}
@@ -335,18 +353,20 @@ class Data:
                 if met and d == "low_slow_exfiltration":
                     top = max((f.record.tx_bytes for f in past if not f.record.is_dns), default=0)
                     used = [r for r in used if r.tx_bytes > top] or used
+                if extra:
+                    used = list(extra[1])
                 used.sort(key=lambda r: (r.tx_bytes, r.ended_at) if d == "data_exfiltration" else (0, r.ended_at))
                 flow = used[-1] if used else None
-                checks.append({"id": d, "extra": support(used, past, new_places) if met else [], "attack": ATTACK[d], "level": PRIORITY[d],
+                checks.append({"id": d, "extra": support(used, past, new_places) if met or extra else [], "attack": ATTACK[d], "level": PRIORITY[d],
                                "evidence": [r.record_id for r in used][-200:], "flow": flow and {
                                    "dst": flow.dst_ip, "port": flow.dst_port, "src_port": flow.src_port,
                                    "transport": "UDP" if flow.is_dns else "TCP", "ended": flow.ended_at,
                                    "tcp_verified": over_tcp(flow),
                                    "from": min(r.started_at for r in used), "until": max(r.ended_at for r in used),
                                    "sessions": len(used)}, "title": TITLES[d], "reasons": why,
-                               "state": "suspected" if met else "clear" if clear and not why
+                               "state": "suspected" if met or extra else "clear" if note or clear and not why
                                else "partial" if clear else "no_data",
-                               "why": explain(d, met[0]["observed"]) if met else None,
+                               "why": explain(d, met[0]["observed"]) if met else extra[0] if extra else None, "usual": note,
                                "benign": [], "next": ""})
             all_now = [f.record for f in flows if f.record.started_at >= split]
             for d, (state, why, reasons, used) in evaluate_rules(all_now, [f.record for f in flows if f.record.ended_at < split]).items():
@@ -470,6 +490,7 @@ class Data:
         with self.memory() as mem:
             rows = [dict(r) for r in mem.execute("SELECT * FROM hits ORDER BY ip, detector, ended")]
             decided = [dict(r) for r in mem.execute("SELECT * FROM decisions ORDER BY made_at")]
+            accepted = {(r["ip"], r["detector"], r["dst"], r["port"]): dict(r) for r in mem.execute("SELECT * FROM accepted")}
         out = []
         for r in rows:
             end = datetime.fromisoformat(r["ended"])
@@ -494,6 +515,10 @@ class Data:
             for d in decided:
                 if (d["ip"], d["detector"]) == (a["ip"], a["id"]) and a["_begin"] <= datetime.fromisoformat(d["ended"]) <= a["_end"]:
                     a.update(status=d["status"], note=d["note"], made_at=d["made_at"])
+            old, value = accepted.get((a["ip"], a["id"], a["flow"]["dst"], a["flow"]["port"])), measure(a["id"], a["why"])
+            if a["made_at"] is None and old and value and unchanged(a["id"], value, old["value"]):
+                a.update(status="harmless", made_at=old["made_at"], note="Same flow and measurement as the alert you marked "
+                         f"harmless on {datetime.fromisoformat(old['made_at']).astimezone():%d %b}. {old['note']}".strip())
         for a in out:
             others = {b["id"] for b in out if b["ip"] == a["ip"] and b["status"] != "harmless"
                       and b["first"] <= a["last"] and a["first"] <= b["last"] and b["id"] not in HYGIENE}
@@ -513,6 +538,12 @@ class Data:
             mem.execute("INSERT OR REPLACE INTO decisions VALUES (?,?,?,?,?,?)",
                         (ip, detector, body["best"], status, str(body.get("note", ""))[:1000],
                          datetime.now(timezone.utc).isoformat()))
+            a, value = match[0], measure(detector, match[0]["why"])
+            key = (ip, detector, a["flow"]["dst"], a["flow"]["port"])
+            mem.execute("DELETE FROM accepted WHERE ip=? AND detector=? AND dst=? AND port=?", key)
+            if status == "harmless" and value:
+                mem.execute("INSERT INTO accepted VALUES (?,?,?,?,?,?,?)", (*key, value, str(body.get("note", ""))[:1000],
+                                                                             datetime.now(timezone.utc).isoformat()))
         return {"ok": True}
 
     def timeline(self):
@@ -580,6 +611,7 @@ class Data:
         alerts = self.alerts()
         for alert in alerts:
             alert["precryption_reason"] = reason or self.precryption.alert_reason(alert)
+            alert["forecast"] = forecast(alert, LIMIT)
         return {**out, **(state or {}), "alerts": alerts, "timeline": self.timeline(), "progress": self.progress,
                 "precryption": {"reason": reason, "current": self.precryption.current(), "past": self.precryption.rows()},
                 "assessed": self.assessments(state["end"]) if state else {}, "used": self.used(),

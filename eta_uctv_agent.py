@@ -8,7 +8,7 @@ import base64, ipaddress, json, os, re, shutil, socket, struct, subprocess, sys,
 from pathlib import Path
 
 HOME = Path(os.environ.get("ETA_PRECRYPTION_DIR", "/run/eta-precryption"))
-STOP, COLLECT = "eta-precryption-stop", "eta-precryption-collect"
+STOP, COLLECT, ENOUGH = "eta-precryption-stop", "eta-precryption-collect", "eta-precryption-enough"
 MOST = 40           # containers: the largest number tested in this lab
 KEEP = 1_000_000    # bytes of content kept for one collection
 SETTLE = float(os.environ.get("ETA_PRECRYPTION_SETTLE", "8"))
@@ -50,6 +50,23 @@ def containers():
         return 0, []
     done = run("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}", *ids)
     return len(ids), done.stdout.split()
+
+
+def connections(src, dst, port):
+    """{client port: kernel socket id} of the open connections of one container to one service."""
+    ids = run("docker", "ps", "-q").stdout.split()
+    lines = run("docker", "inspect", "-f", "{{.State.Pid}} {{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}",
+                *ids).stdout.splitlines() if ids else []
+    pid = next((x.split()[0] for x in lines if src in x.split()[1:]), None)
+    if not pid:
+        return {}
+    shown = run("nsenter", "-t", pid, "-n", "ss", "-Htne", "state", "established", "dst", dst, "dport", "=", f":{port}")
+    found = {}
+    for line in shown.stdout.splitlines():
+        local, sock = re.search(re.escape(src) + r"\]?:(\d+)\s", line), re.search(r"\bsk:([0-9a-f]+)", line)
+        if local and sock:
+            found[int(local[1])] = sock[1]
+    return found
 
 
 def active(unit):
@@ -97,7 +114,7 @@ def counts():
 
 def stop():
     turn_off()
-    time.sleep(1)  # let the last packets reach the second filter
+    time.sleep(3)  # let the last packets reach the second filter and pass its connection check
     return clear()
 
 
@@ -116,11 +133,19 @@ def clear():
     return {"messages": messages(), "counts": counts(), "ident": job.get("ident")}
 
 
+def status():
+    """Whether it stopped by itself. The content is fetched by a normal stop."""
+    return {"finished": (HOME / "finished").exists() and not any(is_on(name) for name in mirrors())}
+
+
 def start(job):
     src, dst = str(ipaddress.IPv4Address(job["src"])), str(ipaddress.IPv4Address(job["dst"]))
     port, seconds, ident = int(job["port"]), int(job["seconds"]), int(job["ident"])
     apps = {"all": "action==passAll,appName==eta-none", "curl": "action==dropAll,appName==curl"}.get(job.get("apps", "all"))
     if not apps or not (1 <= port <= 65535 and 30 <= seconds <= 300):
+        raise RuntimeError("The request is out of range.")
+    enough, client = int(job.get("enough") or 0), int(job.get("client") or 0)
+    if not (0 <= enough <= 100 and 0 <= client <= 65535):
         raise RuntimeError("The request is out of range.")
     if active(STOP + ".timer") or active(COLLECT + ".service"):
         raise RuntimeError("Another collection is already running on this VM.")
@@ -134,6 +159,9 @@ def start(job):
         raise RuntimeError(f"{count} containers are running. The tested limit is {MOST}, so nothing was started.")
     if src not in addresses:
         raise RuntimeError(f"No running container on this VM has the address {src}.")
+    sock = connections(src, dst, port).get(client) if client else None
+    if client and not sock:
+        raise RuntimeError("This connection has already ended, so nothing was started. Choose the next connections instead.")
     shown = uctvl("mirror-show", names[0])
     field = lambda label: (re.search(rf"^{label}\s*:\s*(\S+)", shown, re.M) or [None, ""])[1]
     iface, remote, tunnel = field("Dst iface"), field("Tunnel remote IP"), field("Tunnel dst port")
@@ -147,7 +175,8 @@ def start(job):
     here = HOME / "agent.py"
     here.write_bytes(base64.b64decode(SOURCE) if "SOURCE" in globals() else Path(__file__).read_bytes())
     (HOME / "job.json").write_text(json.dumps({"src": src, "dst": dst, "port": port, "ident": ident, "iface": iface,
-                                              "remote": remote, "tunnel": int(tunnel), "maps": [inward, outward, programs]}))
+                                              "remote": remote, "tunnel": int(tunnel), "enough": enough, "client": client, "sock": sock,
+                                              "maps": [inward, outward, programs]}))
     head = "prio==1,action==pass,nw_proto==6"
     (HOME / "in.map").write_text(f"{head},nw_src=={dst}/32,nw_dst=={src}/32,tp_src=={port}\n")
     (HOME / "out.map").write_text(f"{head},nw_src=={src}/32,nw_dst=={dst}/32,tp_dst=={port}\n")
@@ -180,6 +209,8 @@ def start(job):
         shown = uctvl("precryption-show", names[0])
         if not is_on(names[0]) or inward not in shown or outward not in shown:
             raise RuntimeError("Precryption did not turn on with this filter.")
+        if client and connections(src, dst, port).get(client) != sock:
+            raise RuntimeError("The connection ended while Precryption was turning on.")
         return {"mirror": names[0], "containers": count, "apps": uctvl("app-map-show", programs)}
     except Exception as exc:
         reason = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
@@ -256,17 +287,41 @@ def collect():
     sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(3))
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 << 20)
     sock.bind((job["iface"], 0))
-    sock.settimeout(1)
+    sock.settimeout(.25)
     ports, looked, pieces, seen, kept = agent_ports(), time.time(), Pieces(), set(), 0
-    count = {"kept": 0, "other_connections_dropped": 0, "ordinary_mirrored": 0, "cut": False}
-    noted = 0
+    count = {"kept": 0, "other_connections_dropped": 0, "ordinary_mirrored": 0, "cut": False,
+             "sent_bytes": 0, "received_bytes": 0, "exchanges": 0, "not_proven_dropped": 0, "stopped_by": None}
+    noted, waiting, closed, finish, held = 0, False, False, None, []
     with open(HOME / "content.jsonl", "a") as out:
+        def save(at, sent, client, data):
+            count["sent_bytes" if sent else "received_bytes"] += len(data)
+            count["kept"] += 1
+            out.write(json.dumps({"at": at, "sent": sent, "port": client, "data": base64.b64encode(data).decode()}) + "\n")
+            out.flush()
+
         (HOME / "ready").touch()
         while True:
             if time.time() - noted > 1:
                 noted = time.time()
+                if job["client"] and not closed:
+                    # Held messages arrived before this check. If the same kernel socket is still open now, no other
+                    # connection can have used the port in between, so they are its own. Otherwise none is saved.
+                    if connections(job["src"], job["dst"], job["port"]).get(job["client"]) == job["sock"]:
+                        for message in held:
+                            save(*message)
+                    else:
+                        closed, finish = True, noted  # a later connection with the same port gets no permission
+                        count["stopped_by"] = "the connection ended"
+                        count["not_proven_dropped"] += len(held)
+                    held = []
                 (HOME / "counts.new").write_text(json.dumps(count))
                 os.replace(HOME / "counts.new", HOME / "counts.json")
+                if finish and noted >= finish and not (HOME / "finished").exists():
+                    (HOME / "finished").touch()
+                    # its own unit, because stopping also ends this collector
+                    run("systemd-run", "--no-block", "--collect", f"--unit={ENOUGH}", "--property=Type=oneshot",
+                        "--property=Restart=on-failure", "--property=RestartSec=10",
+                        sys.executable, str(HOME / "agent.py"), "stop")
             try:
                 frame, where = sock.recvfrom(65535)
             except socket.timeout:
@@ -292,25 +347,33 @@ def collect():
                 count["other_connections_dropped"] += 1
                 continue
             client = t["sport"] if sent else t["dport"]
+            if job["client"] and (closed or client != job["client"]):
+                count["other_connections_dropped"] += 1
+                continue
             key = (client, sent, t["seq"], len(t["data"]))
             if key in seen:
                 continue
             seen.add(key)
+            if finish and count["stopped_by"] == "enough evidence" and (sent or time.time() > finish):
+                continue  # the approved amount was reached
+            if not sent and waiting:
+                count["exchanges"] += 1
+                if job["enough"] and count["exchanges"] >= job["enough"] and not finish:
+                    finish, count["stopped_by"] = time.time() + 1, "enough evidence"  # let this answer finish
+            waiting = sent
             if kept + len(t["data"]) > KEEP:
                 count["cut"] = True
                 continue
             kept += len(t["data"])
-            count["kept"] += 1
-            out.write(json.dumps({"at": time.time(), "sent": sent, "port": client,
-                                  "data": base64.b64encode(t["data"]).decode()}) + "\n")
-            out.flush()
+            message = (time.time(), sent, client, t["data"])
+            held.append(message) if job["client"] else save(*message)
 
 
 def main(action, job=None):
     if action == "collect":
         return collect()
     try:
-        answer = start(job) if action == "start" else stop()
+        answer = start(job) if action == "start" else status() if action == "status" else stop()
     except Exception as exc:
         answer = {"error": str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__, "off": action == "start"}
     print(json.dumps(answer))

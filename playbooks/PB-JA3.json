@@ -14,7 +14,7 @@
     "malware"
   ],
   "meaning": "A JA3 fingerprint describes how a program starts TLS. A new one means different TLS software was used. That can be malware, or an update.",
-  "when_it_applies": "A fingerprint that is not in this host's history, or at least {ja3_count} different ones in an hour and {ja3_above_usual} more than in any earlier hour.",
+  "when_it_applies": "A fingerprint that is not in this host's history, or at least {ja3_count} different ones in an hour and {ja3_above_usual} more than in any earlier hour. When all traffic moves to one new fingerprint, it is treated as a software update.",
   "required_observations": [
     "JA3",
     "JA3S",

@@ -1,4 +1,4 @@
-import base64, json, os, socket, stat, struct, subprocess, sys, threading, time
+import fcntl, base64, json, os, socket, stat, struct, subprocess, sys, threading, time
 from datetime import datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -36,13 +36,16 @@ class Timer:
 
 class FakeAgent:
     def __init__(self):
-        self.on, self.calls, self.answer, self.broken, self.ident = False, [], None, 0, None
+        self.on, self.calls, self.answer, self.broken, self.ident, self.done = False, [], None, 0, None, False
 
     def problem(self, ip=None):
         return None if not ip or vm_of(ip) else "This host is not a lab container, so it cannot be collected."
 
-    def start(self, rule, seconds, ident):
-        self.calls.append(("start", rule, seconds))
+    def finished(self, ip):
+        return self.done
+
+    def start(self, rule, seconds, ident, enough=0, client=0):
+        self.calls.append(("start", rule, seconds, enough, client))
         if isinstance(self.answer, Exception):
             self.on = True  # it was turned on, but the answer was lost
             raise self.answer
@@ -66,7 +69,7 @@ class FakeAgent:
 def lab(tmp_path, monkeypatch):
     monkeypatch.setenv("ETA_PRECRYPTION", "lab")
     alert = {"ip": "172.20.0.2", "id": "c2_beaconing", "best": "2026-01-01T00:00:00+00:00", "hygiene": False,
-             "status": "open", "flow": {"dst": "10.0.1.254", "port": 18201, "transport": "TCP", "tcp_verified": True}}
+             "status": "open", "why": "60 connections, one every 60 s.", "flow": {"src_port": 50822, "dst": "10.0.1.254", "port": 18201, "transport": "TCP", "tcp_verified": True}}
     body = {**{k: alert[k] for k in ("ip", "id", "best")}, "actor": "Analyst", "reason": "Check it", "confirmed": True,
             "flow": {"src_ip": "172.20.0.2", "dst_ip": "10.0.1.254", "dst_port": 18201, "protocol": "TCP"}}
     agent, clock = FakeAgent(), Clock()
@@ -277,9 +280,9 @@ def test_tunnel_packets_are_read_and_joined():
 
 
 FAKE = r'''#!PYTHON
-import json, os, subprocess, sys
+import fcntl, json, os, subprocess, sys
 from pathlib import Path
-home = Path(os.environ["FAKE"]); path = home / "state.json"; s = json.loads(path.read_text())
+home = Path(os.environ["FAKE"]); lock = open(home / "lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX); path = home / "state.json"; s = json.loads(path.read_text())
 name, a = Path(sys.argv[0]).name, sys.argv[1:]; s["calls"].append([name, *a])
 save = lambda: path.write_text(json.dumps(s))
 if name == "uctvl":
@@ -300,13 +303,18 @@ if name == "uctvl":
     elif a[0] == "precryption-disable":
         if s["stuck"]: save(); print("Error: RPC failure"); sys.exit(0)
         s["on"] = None
+elif name == "nsenter": print("".join("0 0 172.20.0.2:%s 10.0.1.254:18201 ino:5 sk:%s <->\n" % c for c in s["conns"].items()), end="")
+elif name == "docker" and "Pid" in " ".join(a): print("77 172.20.0.2 \n78 172.20.0.3 ")
 elif name == "docker": print("\n".join(["id"] * s["count"]) if a[0] == "ps" else "172.20.0.2 \n172.20.0.3 ")
 elif name == "ss": print('UNCONN 0 0 127.0.0.1:%d 0.0.0.0:* users:(("uctvd",pid=1,fd=2))' % s["port"])
 elif name == "systemd-run":
     unit = next(x for x in a if x.startswith("--unit=")).split("=")[1]
     s["units"].append(unit)
-    if "collect" in unit:
-        save(); subprocess.Popen(a[-3:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); sys.exit()
+    if "collect" in unit or "enough" in unit:
+        save(); child = subprocess.Popen(a[-3:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        lock.close()
+        if "--property=Type=oneshot" in a and "--no-block" not in a: child.wait()  # as the real one does
+        sys.exit()
 elif name == "systemctl":
     if a[0] == "show": print(s["restarts"])
     elif a[0] == "is-active": print("active" if a[1].split(".")[0] in s["units"] else "inactive")
@@ -325,10 +333,10 @@ def box(tmp_path, monkeypatch):
         pytest.skip("needs root on Linux")
     tools = tmp_path / "bin"
     tools.mkdir()
-    for name in ("uctvl", "docker", "ss", "systemd-run", "systemctl"):
+    for name in ("uctvl", "docker", "ss", "nsenter", "systemd-run", "systemctl"):
         (tools / name).write_text(FAKE.replace("PYTHON", sys.executable))
         (tools / name).chmod(0o755)
-    state = {"on": None, "maps": {}, "apps": {}, "units": [], "count": 5, "restarts": 0, "crash": False, "stuck": False, "port": 45014, "calls": []}
+    state = {"on": None, "maps": {}, "apps": {}, "conns": {}, "units": [], "count": 5, "restarts": 0, "crash": False, "stuck": False, "port": 45014, "calls": []}
     (tmp_path / "state.json").write_text(json.dumps(state))
     for key, value in {"PATH": f"{tools}:{os.environ['PATH']}", "FAKE": str(tmp_path), "ETA_PRECRYPTION_SETTLE": "0",
                        "ETA_PRECRYPTION_DIR": str(tmp_path / "run")}.items():
@@ -342,10 +350,14 @@ def box(tmp_path, monkeypatch):
             return [sys.executable, "-"]
 
         def get(self):
-            return json.loads((tmp_path / "state.json").read_text())
+            with open(tmp_path / "lock", "w") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                return json.loads((tmp_path / "state.json").read_text())
 
         def set(self, **values):
-            (tmp_path / "state.json").write_text(json.dumps({**self.get(), **values}))
+            with open(tmp_path / "lock", "w") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                (tmp_path / "state.json").write_text(json.dumps({**json.loads((tmp_path / "state.json").read_text()), **values}))
     yield Box()
     subprocess.run(["pkill", "-f", str(tmp_path / "run/agent.py")])
 
@@ -420,3 +432,137 @@ def test_stop_that_does_not_work_is_never_called_off(box, monkeypatch):
     with pytest.raises(RuntimeError, match="could not be verified as off"):
         vm.turn_off()
     assert "eta-precryption-stop" in box.get()["units"]  # the VM keeps trying
+
+
+def send(*packets):
+    agent = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    agent.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    agent.bind(("127.0.0.1", 45014))
+    for p in packets:
+        agent.sendto(p, ("127.0.0.1", 4789))
+        time.sleep(.02)
+    agent.close()
+
+
+def until(check, seconds=12):
+    end = time.time() + seconds
+    while time.time() < end:
+        if check():
+            return True
+        time.sleep(.2)
+    return False
+
+
+def pair(n, client=40000):
+    return (packet("172.20.0.2", "10.0.1.254", client, 18201, b"ask %d" % n, n * 100),
+            packet("10.0.1.254", "172.20.0.2", 18201, client, b"answer %d" % n, n * 100))
+
+
+def test_vm_stops_itself_when_there_is_enough_evidence(box):
+    assert "error" not in box.start(RULE, 300, 7, enough=3)
+    send(*pair(1), *pair(2))
+    time.sleep(1.5)
+    assert not box.finished("172.20.0.2") and box.get()["on"]
+    send(*pair(3), *pair(4))
+    assert until(lambda: box.finished("172.20.0.2")) and box.get()["on"] is None
+    answer = box.stop("172.20.0.2")
+    text = b"|".join(base64.b64decode(m["data"]) for m in answer["messages"])
+    assert b"answer 3" in text and b"ask 4" not in text
+    assert answer["counts"]["exchanges"] == 3 and answer["counts"]["stopped_by"] == "enough evidence"
+
+
+def test_only_the_chosen_connection_is_kept_and_a_later_one_gets_nothing(box):
+    box.set(conns={"40000": "a1", "40001": "b2"})
+    assert "error" not in box.start(RULE, 300, 7, client=40000)
+    send(*pair(1), *pair(1, 40001))
+    time.sleep(2.5)
+    box.set(conns={"40000": "c3"})  # closed, and the same port is used again by a new connection
+    send(*pair(2))  # from the new connection, before the next check can notice the change
+    assert until(lambda: box.finished("172.20.0.2"))
+    answer = box.stop("172.20.0.2")
+    assert [base64.b64decode(m["data"]) for m in answer["messages"]] == [b"ask 1", b"answer 1"]
+    assert answer["counts"]["other_connections_dropped"] == 2 and answer["counts"]["stopped_by"] == "the connection ended"
+    assert answer["counts"]["not_proven_dropped"] == 2 and answer["counts"]["sent_bytes"] == len(b"ask 1")
+
+
+def test_last_messages_of_a_living_connection_survive_a_normal_stop(box):
+    box.set(conns={"40000": "a1"})
+    assert "error" not in box.start(RULE, 300, 7, client=40000)
+    send(*pair(1))
+    answer = box.stop("172.20.0.2")
+    assert len(answer["messages"]) == 2 and answer["counts"]["kept"] == 2 and answer["counts"]["not_proven_dropped"] == 0
+
+
+def test_ended_connection_is_refused(box):
+    box.set(conns={"40001": "b2"})
+    answer = box.start(RULE, 300, 7, client=40000)
+    assert "already ended" in answer["error"] and answer["off"] is True
+    assert not [c for c in box.get()["calls"] if c[1] in ("map-add", "precryption-enable")]
+
+
+def test_service_looks_early_only_when_the_vm_may_stop_itself(lab):
+    service, agent, clock, _, body, _ = lab
+    service.start({**body, "enough": 3, "exact": True})
+    assert agent.calls[0][3:] == (3, 50822) and service.alarm.delay == 15
+    clock.value += timedelta(seconds=15)
+    service.expire()
+    assert service.current()["state"] == "active" and service.alarm.delay == 15
+    agent.done = True
+    service.expire()
+    row = service.rows()[0]
+    assert row["state"] == "completed" and row["outcome"] == "inconclusive" and "At least 3" in row["outcome_reason"]
+
+
+@pytest.mark.parametrize("change", [{"enough": 5}, {"enough": True}, {"enough": "3"}, {"exact": 1}])
+def test_unlisted_choices_are_refused(lab, change):
+    service, agent, _, _, body, _ = lab
+    with pytest.raises(RuntimeError):
+        service.start({**body, **change})
+    assert not agent.calls
+
+
+def talk(*seconds):
+    return [{"at": datetime.fromtimestamp(s, timezone.utc).isoformat(), "sent": True} for s in seconds]
+
+
+@pytest.mark.parametrize("detector,why,messages,counts,wanted", [
+    ("c2_beaconing", "9 connections, one every 60 s.", talk(0, 60, 121, 180), {}, "supported"),
+    ("c2_beaconing", "9 connections, one every 60 s.", talk(0, 10, 60, 70), {}, "contradicted"),
+    ("c2_beaconing", "9 connections, one every 60 s.", talk(0, 60), {}, "inconclusive"),
+    ("c2_beaconing", "9 connections, one every 60 s.", [], {}, "inconclusive"),
+    ("data_exfiltration", "", talk(0), {"sent_bytes": 2_000_000, "received_bytes": 5000}, "supported"),
+    ("data_exfiltration", "", talk(0), {"sent_bytes": 5000, "received_bytes": 2_000_000}, "contradicted"),
+    ("data_exfiltration", "", talk(0), {"sent_bytes": 5000, "received_bytes": 10}, "inconclusive"),
+    ("tls_fingerprint", "", talk(0, 1, 2), {}, "inconclusive")])
+def test_evidence_is_compared_with_the_alert(detector, why, messages, counts, wanted):
+    from eta_evidence import compare
+    outcome, reason = compare(detector, why, messages, counts)
+    assert outcome == wanted and reason
+
+
+@pytest.mark.parametrize("why,wanted", [("9 connections, one every 60 s.", 5), ("9 connections, one every 600 s.", 0), ("other", None)])
+def test_forecast(why, wanted):
+    from eta_evidence import forecast
+    got = forecast({"id": "c2_beaconing", "why": why}, 300)
+    assert (got and got["expected"]) == wanted
+
+
+def test_regular_exports_of_one_connection_are_not_a_beacon():
+    """One long connection reported every 60 s, against real connections every 60 s. Both look the same by arrival time."""
+    from eta_engine import MetadataRecord, StoredFlow, _session_flows
+    from eta_hunt import periodic
+    zero = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+    def flows(same):
+        out = []
+        for i in range(30):
+            a = zero + timedelta(seconds=60 * i)
+            record = MetadataRecord(record_id=str(i), src_ip="172.20.0.2", dst_ip="10.0.1.254", dst_port=443, protocol="TLS_1_3",
+                                    started_at=a, ended_at=a + timedelta(seconds=59), tx_bytes=10, rx_bytes=10)
+            out.append(StoredFlow(record=record, evidence_id=str(i), exporter_id="e", source_kind="live",
+                                  serialized_bytes=1, amx_session_key="one" if same else str(i), amx_generation="g"))
+        return out
+    exports, real = _session_flows(flows(True)), _session_flows(flows(False))
+    assert len(exports) == 1 and periodic(exports, 20)["gap_cv"] is None
+    assert len(real) == 30 and periodic(real, 20)["gap_cv"] == 0
+    assert periodic(flows(True), 20)["gap_cv"] == 0  # without joining, the exports would look like a beacon

@@ -11,7 +11,7 @@
     "upload"
   ],
   "meaning": "No single upload is large, but the total for the hour is well above normal. Attackers split data into small pieces to stay unnoticed.",
-  "when_it_applies": "The upload totals for the short and the long time window are both far above this host's own history.",
+  "when_it_applies": "The upload totals for the short and the long time window are both far above this host's own history, and the sessions themselves are larger, not only more frequent.",
   "required_observations": [
     "uploaded bytes per session",
     "enough full hours of history"

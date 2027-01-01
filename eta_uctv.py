@@ -53,10 +53,15 @@ class UctvAgent:
                          "exec(compile(base64.b64decode(SOURCE), 'eta_uctv_agent.py', 'exec'), space)\n"
                          f"space['main']({action!r}, {job!r})\n")
 
-    def start(self, rule, seconds, ident):
+    def start(self, rule, seconds, ident, enough=0, client=0):
         """Returns the VM's answer: {'error', 'off'} when it did not start."""
         return self.agent(rule["src_ip"], "start", {"src": rule["src_ip"], "dst": rule["dst_ip"],
-                                                    "port": rule["dst_port"], "seconds": seconds, "ident": ident, "apps": self.apps})
+                                                    "port": rule["dst_port"], "seconds": seconds, "ident": ident, "apps": self.apps,
+                                                    "enough": enough, "client": client})
+
+    def finished(self, ip):
+        """True when the VM already stopped it, because there was enough evidence or the connection ended."""
+        return self.agent(ip, "status").get("finished") is True
 
     def stop(self, ip):
         answer = self.agent(ip, "stop")

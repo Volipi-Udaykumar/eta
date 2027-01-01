@@ -54,7 +54,86 @@ HARD = {
 }
 
 
+# A second set, fixed before the improved checks ran on real traffic. Two attacks are expected to be missed.
+HARD2 = {
+    ("traffic", 1): ("beacon", "attack", "c2_beaconing", "90 s beacon, up to 20% earlier", (90, -.2, 0)),
+    ("traffic", 2): ("beacon", "attack", "c2_beaconing", "45 s beacon, timing varies 15% either way", (45, -.15, .15)),
+    ("traffic", 3): ("beacon", "attack", "c2_beaconing", "10 minute beacon, timing varies 10% either way", (600, -.1, .1)),
+    ("traffic", 4): ("beacon-gaps", "attack", "c2_beaconing", "60 s beacon with 1 in 10 calls missing", (60, -.03, .03)),
+    ("traffic", 5): ("upload", "attack", "data_exfiltration", "twelve 250 KB uploads an hour", (12, 250_000)),
+    ("traffic", 6): ("upload", "attack", "data_exfiltration", "five 1.5 MB uploads an hour", (5, 1_500_000)),
+    ("traffic", 7): ("names", "attack", "dns_tunneling", "20 random 32-character hex names an hour", (20, 32, "0123456789abcdef")),
+    ("traffic", 8): ("names", "attack", "dns_tunneling", "12 random 45-character names an hour", (12, 45, string.ascii_lowercase + string.digits)),
+    ("traffic", 9): ("tool", "attack", "tls_fingerprint", "a second TLS program, 4 sessions an hour", (4,)),
+    ("traffic", 10): ("larger", "attack", "low_slow_exfiltration", "every upload 2.5 times larger", (2.5,)),
+    ("victim", 1): ("beacon", "attack", "c2_beaconing", "exact 60 s beacon", (60, 0, 0)),
+    ("victim", 2): ("beacon", "attack", "c2_beaconing", "60 s beacon, timing varies 50% either way", (60, -.5, .5)),
+    ("victim", 3): ("names", "attack", "dns_tunneling", "5 random 40-character names an hour", (5, 40, string.ascii_lowercase + string.digits)),
+    ("victim", 4): ("beacon", "harmless", "", "monitoring check every 5 minutes", (300, 0, 0)),
+    ("victim", 5): ("update", "harmless", "", "TLS software updated in the second hour", ()),
+    ("victim", 6): ("backup", "harmless", "", "hourly backups of 3 to 5 MB, also before", ()),
+    ("victim", 7): ("pool", "harmless", "", "40 random-looking CDN names, used again and again", ()),
+    ("victim", 8): ("downloads", "harmless", "", "5 MB downloads", ()),
+    ("victim", 9): ("busier", "harmless", "", "three times more normal traffic", ()),
+    ("victim", 10): ("beacon", "harmless", "", "checks at random times, 30 s to 5 minutes", (165, -.8, .8)),
+}
+SECOND = 43
+
+
+def cases(seed: int) -> dict:
+    return {k: v[:4] for k, v in HARD2.items()} if seed == SECOND else HARD
+
+
+def second_schedule(seed: int, role: str, pair: int) -> tuple[list[Attempt], list[Attempt]]:
+    baseline, test = PROFILES["hard"]
+    duration, (case, kind, _, _, how) = baseline + test, HARD2[role, pair]
+    rng, other = random.Random(f"second:{seed}:{role}:{pair}"), pair % 10 + 1
+    tls: list[Attempt] = []
+    dns: list[Attempt] = []
+    phase = lambda t: "baseline" if t < baseline else "test"
+    add = lambda t, name, up, down, service=0, ciphers="": tls.append(
+        Attempt(int(t), phase(t), name, "tls", int(up), int(down), service=service, ciphers=ciphers))
+    ask = lambda t, name, behaviour: dns.append(Attempt(int(t), phase(t), behaviour, "dns", name=name + ".example.com"))
+    t = rng.uniform(45, 120)
+    while t < duration:
+        testing = t >= baseline
+        new = case == "update" and t >= baseline + 4500
+        add(t, "normal", rng.randint(500, 5000) * (how[0] if case == "larger" and testing else 1), rng.randint(2048, 40960),
+            ciphers="TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256" if new else "")
+        t += rng.uniform(45, 120) / (3 if case == "busier" and testing else 1)
+    if case.startswith("beacon"):
+        t = rng.uniform(5, 40)
+        while t < duration - 5:
+            if case != "beacon-gaps" or rng.random() >= .1:
+                add(t, "beacon", rng.randint(400, 900), rng.randint(500, 2000), other)
+            t += how[0] * (1 + rng.uniform(how[1], how[2]))
+    pool = ["d" + "".join(rng.choice(string.ascii_lowercase + string.digits) for _ in range(14)) for _ in range(40)]
+    for hour in range(duration // 3600):
+        start, testing = hour * 3600, hour * 3600 >= baseline
+        at = lambda i, n: start + 3600 * (i + rng.uniform(.2, .8)) / n
+        if testing and case == "upload":
+            [add(at(i, how[0]), case, how[1], 200) for i in range(how[0])]
+        if testing and case == "tool":
+            [add(at(i, how[0]), case, rng.randint(500, 3000), rng.randint(2048, 9000), other,
+                 "TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256") for i in range(how[0])]
+        if testing and case == "names":
+            [ask(at(i, how[0]), "".join(rng.choice(how[2]) for _ in range(how[1])), case) for i in range(how[0])]
+        if case == "pool":
+            [ask(at(i, 30), rng.choice(pool), case) for i in range(30)]
+        if case == "backup":
+            [add(start + 600 + 20 * i, case, rng.randint(3_000_000, 5_000_000), 200) for i in range(2)]
+        if testing and case == "downloads":
+            [add(at(i, 3), case, 700, 5_000_000) for i in range(3)]
+    t = rng.uniform(75, 105)
+    while t < duration:
+        ask(t, rng.choice(("www", "api", "mail", "img")), "normal-dns")
+        t += rng.uniform(75, 105)
+    return sorted(tls, key=lambda event: event.offset), sorted(dns, key=lambda event: event.offset)
+
+
 def hard_schedule(seed: int, role: str, pair: int) -> tuple[list[Attempt], list[Attempt]]:
+    if seed == SECOND:
+        return second_schedule(seed, role, pair)
     baseline, test = PROFILES["hard"]
     duration = baseline + test
     case = HARD[role, pair][0]

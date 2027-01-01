@@ -8,28 +8,33 @@ from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from eta_engine import Store
+from eta_behaviour import review, settle
+from eta_engine import Store, _session_flows
 from eta_hunt import DETECTORS, HuntConfig, evaluate
 EXPECTED = {"periodic": "c2_beaconing", "bulk-upload": "data_exfiltration",
             "cipher-change": "tls_fingerprint", "long-dns-label": "dns_tunneling",
             "large-upload": "low_slow_exfiltration"}
 NETS = {"traffic_gen": "172.20.0.", "victim_gen": "172.21.0."}
-def host_result(store, ip, begin, split, end):
+def host_result(store, ip, begin, split, end, before=False):
     span = (ip, "live", begin, end + timedelta(microseconds=1))
     rows = store.flows(*span, include_context=True)
     trusted = [f for f in rows if f.trusted_amx]
     usable = [f for f in trusted if f.record.encrypted or f.record.is_dns]
     history = [f for f in usable if f.record.started_at >= begin and f.record.ended_at < split]
     current = [f for f in usable if f.record.started_at >= split and f.record.ended_at <= end]
-    found = evaluate(current, history, split, end, HuntConfig(), history_start=begin)
+    begin = max(begin, split - timedelta(hours=24))
+    found = evaluate(current, history, split, end, HuntConfig() if before else HuntConfig(max_findings=512), history_start=begin)
+    seen = review([f.record for f in _session_flows(current)], [f.record for f in _session_flows(history)], split)
+    by_id = {f.evidence_id: f.record for f in current}
     out = {}
     for name in DETECTORS:
         items = [r for r in found if r["detector"] == name]
         met = [r for r in items if r["threshold_exceeded"] is True]
         measured = [r for r in items if r["threshold_exceeded"] is False]
         why = Counter(str(r["measurement_reason"]) for r in items if r["threshold_exceeded"] is None)
-        state = "MET" if met else "NOT MET" if measured and not why else "NOT EVALUATED"
-        out[name] = {"state": state, "reasons": dict(why),
+        met, extra, note = (met, None, None) if before else settle(name, met, by_id, seen)
+        state = "MET" if met or extra else "NOT MET" if note else "NOT MET" if measured and not why else "NOT EVALUATED"
+        out[name] = {"state": state, "reasons": dict(why), "why": extra and extra[0], "usual": note,
                      "observed": (met or measured or items or [{}])[0].get("observed")}
     counts = {"baseline": len(history), "test": len(current), "untrusted": len(rows) - len(trusted),
               "leftover": len(trusted) - len(usable),

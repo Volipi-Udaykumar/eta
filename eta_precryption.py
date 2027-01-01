@@ -2,8 +2,12 @@
 import base64, ipaddress, json, os, re, sqlite3, threading
 from datetime import datetime, timedelta, timezone
 
+from eta_evidence import compare
+
 LIMIT = 300
 RETRY = 30  # seconds between attempts to stop a collection whose stop could not be verified
+CHECK = 15  # seconds between looks, when the VM may stop by itself
+ENOUGH = (0, 3, 10)  # request-and-answer pairs to stop after; 0 uses the full time
 OPEN = "('requested','starting','active','stopping','stop_failed')"
 OFF = "Precryption is off. Start ETA-Hunter with ETA_PRECRYPTION=lab to use it."
 WARNING = ("Lab only, with made-up data. The VM turns it off by itself after 5 minutes. Data from other running "
@@ -63,6 +67,8 @@ class Precryption:
                 CREATE UNIQUE INDEX IF NOT EXISTS precryption_one_open ON precryption ((1)) WHERE state IN {OPEN};""")
             if "content" not in {r[1] for r in db.execute("PRAGMA table_info(precryption)")}:
                 db.execute("ALTER TABLE precryption ADD COLUMN content TEXT")
+            if "options" not in {r[1] for r in db.execute("PRAGMA table_info(precryption)")}:
+                db.execute("ALTER TABLE precryption ADD COLUMN options TEXT")
 
     def db(self):
         db = sqlite3.connect(self.database, timeout=10)
@@ -76,7 +82,7 @@ class Precryption:
 
     def current(self):
         with self.db() as db:
-            row = db.execute("SELECT id, state, alert_ip, dst_ip, dst_port, started_at, expires_at, error "
+            row = db.execute("SELECT id, state, alert_ip, alert_id, dst_ip, dst_port, started_at, expires_at, error, options "
                              f"FROM precryption WHERE state IN {OPEN} ORDER BY id DESC LIMIT 1").fetchone()
         return dict(row) if row else None
 
@@ -84,7 +90,9 @@ class Precryption:
         with self.db() as db:
             return [dict(r) for r in db.execute(
                 "SELECT id, state, alert_ip, dst_ip, dst_port, actor, reason, requested_at, started_at, expires_at, "
-                "ended_at, error, coalesce(json_array_length(content, '$.messages'), 0) AS messages FROM precryption "
+                "ended_at, error, coalesce(json_array_length(content, '$.messages'), 0) AS messages, "
+                "json_extract(content, '$.outcome') AS outcome, json_extract(content, '$.outcome_reason') AS outcome_reason, "
+                "json_extract(content, '$.counts.stopped_by') AS stopped_by FROM precryption "
                 f"WHERE {where} ORDER BY id DESC LIMIT 20", values)]
 
     def for_host(self, ip):
@@ -141,24 +149,31 @@ class Precryption:
             actor, reason = str(body.get("actor", "")).strip(), str(body.get("reason", "")).strip()
             if not actor or not reason or len(actor) > 200 or len(reason) > 1000:
                 raise RuntimeError("Enter your name and a reason.")
+            enough, exact = body.get("enough", 0), body.get("exact", False)
+            if isinstance(enough, bool) or enough not in ENOUGH or not isinstance(exact, bool):
+                raise RuntimeError("Choose one of the listed limits.")
+            client = alert["flow"].get("src_port") if exact else 0
+            if exact and not client:
+                raise RuntimeError("The source port of this connection is not known.")
+            options = json.dumps({"enough": enough, "exact": exact, "client": client, "why": alert.get("why", "")})
             stamp = self.clock()
             expires = stamp + timedelta(seconds=LIMIT)
             try:
                 with self.db() as db:
                     ident = db.execute(
                         "INSERT INTO precryption (state,session_id,alert_ip,alert_id,alert_best,dst_ip,dst_port,actor,"
-                        "reason,requested_at,expires_at) VALUES ('starting','uctv',?,?,?,?,?,?,?,?,?)",
+                        "reason,requested_at,expires_at,options) VALUES ('starting','uctv',?,?,?,?,?,?,?,?,?,?)",
                         (alert["ip"], alert["id"], alert["best"], rule["dst_ip"], rule["dst_port"], hide(actor),
-                         hide(reason), stamp.isoformat(), expires.isoformat())).lastrowid
+                         hide(reason), stamp.isoformat(), expires.isoformat(), options)).lastrowid
             except sqlite3.IntegrityError:
                 raise RuntimeError("Another collection is still open.") from None
             try:
-                answer = self.agent.start(rule, LIMIT, ident)
+                answer = self.agent.start(rule, LIMIT, ident, enough, client)
             except Exception as exc:  # no answer: it may be on, so it is stopped before anything else
                 answer = {"error": str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__, "off": False}
             if "error" not in answer:
                 self.update(ident, "active", started_at=self.clock().isoformat())
-                self.schedule(expires)
+                self.schedule(self.look(expires, enough or exact))
                 return self.current()
             if answer.get("off") is True:
                 self.update(ident, "failed", ended_at=self.clock().isoformat(), error=answer["error"])
@@ -178,6 +193,8 @@ class Precryption:
                 mine = answer.get("ident") == row["id"]
                 content = {"messages": readable(answer["messages"]) if mine else [],
                            "counts": answer.get("counts", {}) if mine else {}}
+                content["outcome"], content["outcome_reason"] = compare(
+                    row["alert_id"], json.loads(row["options"] or "{}").get("why"), content["messages"], content["counts"])
             except Exception as exc:
                 self.update(row["id"], "stop_failed", error=str(exc)[:300])
                 self.schedule(self.clock() + timedelta(seconds=RETRY))
@@ -187,6 +204,9 @@ class Precryption:
             if self.alarm:
                 self.alarm.cancel()
                 self.alarm = None
+
+    def look(self, expires, early):
+        return min(expires, self.clock() + timedelta(seconds=CHECK)) if early else expires
 
     def schedule(self, at):
         if self.alarm:
@@ -201,7 +221,18 @@ class Precryption:
             if not row:
                 return
             if row["state"] == "active" and self.clock() < datetime.fromisoformat(row["expires_at"]):
-                return self.schedule(datetime.fromisoformat(row["expires_at"]))
+                options, expires = json.loads(row["options"] or "{}"), datetime.fromisoformat(row["expires_at"])
+                early = options.get("enough") or options.get("exact")
+                try:
+                    done = bool(early) and self.agent.finished(row["alert_ip"])
+                except RuntimeError:
+                    done = False  # the VM still stops it in time
+                if not done:
+                    return self.schedule(self.look(expires, early))
+                try:
+                    return self.stop("completed")
+                except RuntimeError:
+                    return  # shown as urgent, and tried again
             try:
                 self.stop("expired" if row["started_at"] else "failed")
             except RuntimeError:

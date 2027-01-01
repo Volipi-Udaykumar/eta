@@ -1,5 +1,19 @@
 # ETA-Hunter
 
+## Second look at each host
+
+`eta_behaviour.py` runs after the ten hunt checks and leaves them unchanged. It uses up to 24 hours of the same host to find
+uneven or slow beacons, uploads in small pieces, slow DNS tunnels and a second TLS program. It also explains alarms that the
+host's own history covers, such as an hourly backup, when the same thing was there in at least half of the earlier hours and
+in at least five. A beacon or upload marked harmless stays quiet for that flow until its timing or size changes.
+
+Known gaps: beacons whose timing varies by half or more, and tunnels with only a few names an hour. A monitoring check with
+steady timing looks the same as a beacon in metadata, so it needs one decision by an analyst.
+
+    python3 scripts/hard_test.py start              # pattern 2; use --pattern 1 to repeat the first test
+    python3 scripts/evaluate_hard_run.py            # score of the last run
+    python3 scripts/evaluate_hard_run.py --before   # the same traffic with the first checks only
+
 ## Dashboard selective Precryption
 
 Off by default. For the lab, with made-up data only:
@@ -12,6 +26,11 @@ the existing SSH keys. On the VM it checks the state and the number of container
 starts a second filter, and only then turns Precryption on for one container, destination and port.
 The timer runs on the VM, so it stops even if the Mac or the dashboard does not. A stop that cannot be
 verified is shown as urgent and tried again every 30 seconds.
+
+Before starting, the page shows how many connections to expect for a beacon. The analyst chooses the next connections
+of the flow, or only the flagged connection if it is still open, and can stop after 3 or 10 requests with answers.
+Afterwards Python compares the content with the alert: it supports it, does not match it, or is not enough. This never
+changes the alert.
 
 Only the chosen flow is saved, in `data/live/findings.sqlite3`, after passwords, cookies and tokens are
 hidden. Reports list collections but never contain the content. The path from the VM to the V Series is
@@ -2616,3 +2635,11 @@ and [proposal](https://gigamon.atlassian.net/wiki/spaces/VCP/pages/3135340577),
 including the [ETA-Hunter Ollama setup discussion](https://app.glean.com/chat/1d56511eb5664684ae13720ea644bb16).
 These describe intended architecture, not proof that the proposed production
 integrations, cost savings, or detection accuracy have already been achieved.
+
+## One connection only: messages are proven before they are saved
+
+When "only this connection" is chosen, each decrypted message waits in memory until the next check, about once a
+second. It is saved only if the same kernel socket is still open then. If the connection ended, or another one took the
+same port, waiting messages are deleted and counted as `not_proven_dropped`. The last second of a connection can
+therefore be missing. This relies on the addresses that the UCT-V agent puts on each packet. Check it on the lab VMs
+with `python3 scripts/test_precryption_new.py`.
